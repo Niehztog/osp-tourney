@@ -2,7 +2,6 @@
 // the next-map picker.
 
 #include "g_local.h"
-#include <sys/timeb.h>
 
 map_t * map = NULL;
 unsigned    map_size = 0;
@@ -23,7 +22,6 @@ int next_map;
 // gamei386.so: 0006D688..0006DE2E
 edict_t *NextMap(void)
 {
-    struct timeb    seed;
     edict_t         *ent = NULL;
     int             total = 0;
     int             havemap = 0;
@@ -36,8 +34,6 @@ edict_t *NextMap(void)
     int             k;
     int             n;
     edict_t         *cl_ent;
-
-    ftime(&seed);
 
     if (!(int)use_mapqueue->value)
         return NULL;
@@ -61,14 +57,12 @@ edict_t *NextMap(void)
 
         do {
             if (random_map && (int)random_map->value) {
-                // What feeds srand differs by platform: real's gamex86.dll reads the
-                // milliseconds, real's gamei386.so the whole seconds.
-#ifdef _WIN32
-                srand(seed.millitm);
-#else
-                srand(seed.time);
-#endif
-                cur_map = Q_rand() % map_size;
+                // v2.75 seeded here with ftime() -- the whole seconds on Linux,
+                // the milliseconds on Windows.  The draw below is Q_rand(),
+                // which srand() does not feed, so the reseed did nothing;
+                // Q_srand() is the one that does.
+                Q_srand(time(NULL));
+                cur_map = Q_rand_uniform(map_size);
                 if (map_debug && (int)map_debug->value)
                     gi.dprintf("Random Map %d %s\n", cur_map, map[cur_map].name);
             }
@@ -193,14 +187,11 @@ void OSP_loadMaps(void)
 
         if (gamedir && basedir) {
             {
-                char    path[64] = {0};
+                char    path[MAX_OSPATH];
                 char    *pathptr = path;
 
-                sprintf(path, "%s/%s/", basedir->string, gamedir->string);
-                if (mfile)
-                    strcat(path, mfile->string);
-                else
-                    strcat(path, "maps.txt");
+                Q_snprintf(path, sizeof(path), "%s/%s/%s", basedir->string,
+                           gamedir->string, mfile ? mfile->string : "maps.txt");
 
                 f = fopen(pathptr, "r");
                 if (f) {
@@ -257,7 +248,8 @@ int read_map_entry(FILE *f, char *name, int *lo, int *hi)
             word[len] = 0;
             switch (fld) {
             case 0:
-                strncpy(name, word, 64);
+                // `name` is map_t::name
+                Q_strlcpy(name, word, MAX_QPATH);
                 break;
             case 1:
                 *lo = Q_atoi(word);

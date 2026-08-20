@@ -24,7 +24,7 @@ pmenu_t Team_Menu[18] = {
     { "*Enter Observer Mode",                    PMENU_ALIGN_LEFT,    NULL, OSP_changeObserve },
     { "*Enter Chasecam Mode",                    PMENU_ALIGN_LEFT,    NULL, OSP_changeChase },
     { "*Player ID",                              PMENU_ALIGN_LEFT,    NULL, NULL },
-    { "*View ngStats (browser)",                 PMENU_ALIGN_LEFT,    NULL, OSP_ngStatsView },
+    { "*Change HUD Layout",                      PMENU_ALIGN_LEFT,    NULL, OSP_changeHUD },
     { "*Help",                                   PMENU_ALIGN_LEFT,    NULL, OSP_helpMenu },
     { NULL,                                      PMENU_ALIGN_LEFT,    NULL, NULL },
     { "Use [ and ] to move cursor",              PMENU_ALIGN_LEFT,    NULL, NULL },
@@ -41,7 +41,7 @@ pmenu_t RegDM_Menu[18] = {
     { "*Admin Menu",                             PMENU_ALIGN_LEFT,    NULL, OSP_returnMainAdmin_menu },
     { "*Enter Observer Mode",                    PMENU_ALIGN_LEFT,    NULL, OSP_changeObserve },
     { "*Enter Chasecam Mode",                    PMENU_ALIGN_LEFT,    NULL, OSP_changeChase },
-    { "*View ngStats (browser)",                 PMENU_ALIGN_LEFT,    NULL, OSP_ngStatsView },
+    { "*Change HUD Layout",                      PMENU_ALIGN_LEFT,    NULL, OSP_changeHUD },
     { "*Player ID",                              PMENU_ALIGN_LEFT,    NULL, NULL },
     { NULL,                                      PMENU_ALIGN_LEFT,    NULL, NULL },
     { "*Help",                                   PMENU_ALIGN_LEFT,    NULL, OSP_helpMenu },
@@ -511,15 +511,15 @@ int OSP_updateTeamMenu(edict_t *ent)
     int     pick;
 
     pick = -1;
-    sprintf(teamName[0], "*Join %s", teams[0].netname);
-    sprintf(teamName[1], "*Join %s", teams[1].netname);
-    sprintf(teamAplayers, "*(%d players)", OSP_teamCount(0));
-    sprintf(teamBplayers, "*(%d players)", OSP_teamCount(1));
+    Q_snprintf(teamName[0], sizeof(teamName[0]), "*Join %s", teams[0].netname);
+    Q_snprintf(teamName[1], sizeof(teamName[1]), "*Join %s", teams[1].netname);
+    Q_snprintf(teamAplayers, sizeof(teamAplayers), "*(%d players)", OSP_teamCount(0));
+    Q_snprintf(teamBplayers, sizeof(teamBplayers), "*(%d players)", OSP_teamCount(1));
 
     if (m_mode == 2)
-        sprintf(titleval, "[ Teamplay Mode ]");
+        Q_snprintf(titleval, sizeof(titleval), "[ Teamplay Mode ]");
     else
-        sprintf(titleval, "[ 1v1 Mode ]");
+        Q_snprintf(titleval, sizeof(titleval), "[ 1v1 Mode ]");
 
     for (i = 1; i >= 0; i--) {
         if (!OSP_teamCount(i))
@@ -538,9 +538,9 @@ int OSP_updateTeamMenu(edict_t *ent)
     }
 
     if (pick >= 0 && m_mode == 2 && ent->osp_e3a0[0])
-        sprintf(teamName[pick], "*Join %s", ent->osp_e3a0);
+        Q_snprintf(teamName[pick], sizeof(teamName[pick]), "*Join %s", ent->osp_e3a0);
     else if (pick >= 0 && m_mode == 3)
-        sprintf(teamName[pick], "*Join %s", ent->client->pers.netname);
+        Q_snprintf(teamName[pick], sizeof(teamName[pick]), "*Join %s", ent->client->pers.netname);
 
     Team_Menu[1].text = titleval;
     Team_Menu[3].text = teamName[0];
@@ -554,63 +554,51 @@ int OSP_updateTeamMenu(edict_t *ent)
     Team_Menu[5].arg = &teamBindex;
 
     if (ent->osp_e39c) {
-        sprintf(admin_menu, "*Admin Menu");
+        Q_snprintf(admin_menu, sizeof(admin_menu), "*Admin Menu");
         Team_Menu[7].SelectFunc = OSP_returnMainAdmin_menu;
     } else {
-        sprintf(admin_menu, " ");
+        Q_snprintf(admin_menu, sizeof(admin_menu), " ");
         Team_Menu[7].SelectFunc = NULL;
     }
     Team_Menu[7].text = admin_menu;
 
     if (ent->client->resp.entered != 2)
-        sprintf(observe_mode, "*Enter OBSERVER Mode");
+        Q_snprintf(observe_mode, sizeof(observe_mode), "*Enter OBSERVER Mode");
     else
-        sprintf(observe_mode, "*Leave OBSERVER Mode");
+        Q_snprintf(observe_mode, sizeof(observe_mode), "*Leave OBSERVER Mode");
     Team_Menu[9].text = observe_mode;
 
     if (ent->client->resp.entered != 4 && ent->client->resp.entered != 8)
-        sprintf(chasecam_mode, "*Enter CHASECAM Mode");
+        Q_snprintf(chasecam_mode, sizeof(chasecam_mode), "*Enter CHASECAM Mode");
     else
-        sprintf(chasecam_mode, "*Leave CHASECAM Mode");
+        Q_snprintf(chasecam_mode, sizeof(chasecam_mode), "*Leave CHASECAM Mode");
     Team_Menu[10].text = chasecam_mode;
 
     if ((int)allow_id->value == 2) {
-        sprintf(client_id, "*Player ID: OFF [LOCKED]");
+        Q_snprintf(client_id, sizeof(client_id), "*Player ID: OFF [LOCKED]");
         Team_Menu[11].SelectFunc = NULL;
     } else if ((int)allow_id->value == 3) {
-        sprintf(client_id, "*Player ID: ON [LOCKED]");
+        Q_snprintf(client_id, sizeof(client_id), "*Player ID: ON [LOCKED]");
         Team_Menu[11].SelectFunc = NULL;
     } else {
         Team_Menu[11].SelectFunc = OSP_toggleID_menu;
         if (ent->client->resp.osp_r204)
-            sprintf(client_id, "*Player ID: ON");
+            Q_snprintf(client_id, sizeof(client_id), "*Player ID: ON");
         else
-            sprintf(client_id, "*Player ID: OFF");
+            Q_snprintf(client_id, sizeof(client_id), "*Player ID: OFF");
     }
     Team_Menu[11].text = client_id;
 
-    // Windows-only: on a listen server the host player (address "loopback")
-    // gets the ngWorldStats browser launcher in the HUD row's place instead.
-#ifdef _WIN32
-    if (!dedicated->value && !Q_stricmp(ent->osp_e37c, "loopback") &&
-        (int)nglog_logstyle->value == 4) {
-        sprintf(ngstats_mode, "*View ngStats (browser)");
-        Team_Menu[12].text = ngstats_mode;
-        Team_Menu[12].SelectFunc = OSP_ngStatsView;
-    } else
-#endif
-    {
-        sprintf(ngstats_mode, "*Change HUD Layout");
-        Team_Menu[12].text = ngstats_mode;
-        Team_Menu[12].SelectFunc = OSP_changeHUD;
-    }
+    Q_strlcpy(ngstats_mode, "*Change HUD Layout", sizeof(ngstats_mode));
+    Team_Menu[12].text = ngstats_mode;
+    Team_Menu[12].SelectFunc = OSP_changeHUD;
 
     if (!(int)vote_enable->value) {
-        sprintf(allow_vote, "*Voting Menu [DISABLED]");
+        Q_snprintf(allow_vote, sizeof(allow_vote), "*Voting Menu [DISABLED]");
         Team_Menu[8].text = allow_vote;
         Team_Menu[8].SelectFunc = NULL;
     } else {
-        sprintf(allow_vote, "*Voting Menu");
+        Q_snprintf(allow_vote, sizeof(allow_vote), "*Voting Menu");
         Team_Menu[8].text = allow_vote;
         Team_Menu[8].SelectFunc = OSP_voteMenu;
     }
@@ -663,18 +651,6 @@ void OSP_toggleID_menu(edict_t *ent, pmenu_t *p)
 void OSP_changeHUD(edict_t *ent, pmenu_t *p)
 {
     OSP_hud_cmd(ent);
-}
-
-// gamex86.dll: 1003152F..10031578
-// gamei386.so: 0005E6D0..0005E72F
-void OSP_ngStatsView(edict_t *ent, pmenu_t *p)
-{
-    ngLog_ngStatsCall(1);
-    who_paused = -3;
-    match_paused = 1;
-    pause_time = 100000;
-    gi.bprintf(PRINT_CHAT, "Admin is viewing ngStats.  Please Wait!\n");
-    PMenu_Close(ent);
 }
 
 // gamex86.dll: 10031578..100315A5
@@ -787,7 +763,6 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
             return;
         goto joined;
     } else {
-full:
         if (teams[tnum].osp_m0f4 && !invited)
             gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[tnum].netname);
         else
@@ -815,7 +790,7 @@ joined:
         gi.bprintf(PRINT_HIGH, "%s entered the game (clients = %i)\n",
                    ent->client->pers.netname, active_clients);
         EntityListAdd(ent);
-        q2log_playerEntered(ent);
+        OSP_Stats_PlayerEnter(ent);
     }
 
     ent->client->resp.score = ent->client->resp.osp_r248;
@@ -842,9 +817,9 @@ int OSP_updateDMMenu(edict_t *ent)
     static char ngstats_mode[32];
 
     if (ent->client->resp.entered == ENTERED_ENTERED)
-        sprintf(play_item, "*Return to Play");
+        Q_snprintf(play_item, sizeof(play_item), "*Return to Play");
     else
-        sprintf(play_item, "*Enter the Game");
+        Q_snprintf(play_item, sizeof(play_item), "*Enter the Game");
     RegDM_Menu[4].text = play_item;
 
     if (ent->osp_e39c == 1 ||
@@ -852,68 +827,57 @@ int OSP_updateDMMenu(edict_t *ent)
         RegDM_Menu[4].SelectFunc = NULL;
 
     if (ent->osp_e39c) {
-        sprintf(admin_menu, "*Admin Menu");
+        Q_snprintf(admin_menu, sizeof(admin_menu), "*Admin Menu");
         RegDM_Menu[6].SelectFunc = OSP_returnMainAdmin_menu;
     } else {
-        sprintf(admin_menu, " ");
+        Q_snprintf(admin_menu, sizeof(admin_menu), " ");
         RegDM_Menu[6].SelectFunc = NULL;
     }
     RegDM_Menu[6].text = admin_menu;
 
     if (ent->client->resp.entered != 2)
-        sprintf(observe_mode, "*Enter OBSERVER Mode");
+        Q_snprintf(observe_mode, sizeof(observe_mode), "*Enter OBSERVER Mode");
     else
-        sprintf(observe_mode, "*Leave OBSERVER Mode");
+        Q_snprintf(observe_mode, sizeof(observe_mode), "*Leave OBSERVER Mode");
     RegDM_Menu[7].text = observe_mode;
 
     if (ent->client->resp.entered != 4 &&
         ent->client->resp.entered != 8)
-        sprintf(chasecam_mode, "*Enter CHASECAM Mode");
+        Q_snprintf(chasecam_mode, sizeof(chasecam_mode), "*Enter CHASECAM Mode");
     else
-        sprintf(chasecam_mode, "*Leave CHASECAM Mode");
+        Q_snprintf(chasecam_mode, sizeof(chasecam_mode), "*Leave CHASECAM Mode");
     RegDM_Menu[8].text = chasecam_mode;
 
     // allow_id 2 and 3 are the server-locked off/on settings, so the line
     // still shows the state but cannot be selected.
     if ((int)allow_id->value == 2) {
-        sprintf(client_id, "*Player ID: OFF [LOCKED]");
+        Q_snprintf(client_id, sizeof(client_id), "*Player ID: OFF [LOCKED]");
         RegDM_Menu[10].SelectFunc = NULL;
     } else if ((int)allow_id->value == 3) {
-        sprintf(client_id, "*Player ID: ON [LOCKED]");
+        Q_snprintf(client_id, sizeof(client_id), "*Player ID: ON [LOCKED]");
         RegDM_Menu[10].SelectFunc = NULL;
     } else {
         RegDM_Menu[10].SelectFunc = OSP_toggleID_menu;
         if (ent->client->resp.osp_r204)
-            sprintf(client_id, "*Player ID: ON");
+            Q_snprintf(client_id, sizeof(client_id), "*Player ID: ON");
         else
-            sprintf(client_id, "*Player ID: OFF");
+            Q_snprintf(client_id, sizeof(client_id), "*Player ID: OFF");
     }
     RegDM_Menu[10].text = client_id;
 
     if (!(int)vote_enable->value) {
-        sprintf(allow_vote, "*Voting Menu [DISABLED]");
+        Q_snprintf(allow_vote, sizeof(allow_vote), "*Voting Menu [DISABLED]");
         RegDM_Menu[5].text = allow_vote;
         RegDM_Menu[5].SelectFunc = NULL;
     } else {
-        sprintf(allow_vote, "*Voting Menu");
+        Q_snprintf(allow_vote, sizeof(allow_vote), "*Voting Menu");
         RegDM_Menu[5].text = allow_vote;
         RegDM_Menu[5].SelectFunc = OSP_voteMenu;
     }
 
-    // Same Windows-only ngStats row as OSP_updateTeamMenu.
-#ifdef _WIN32
-    if (!dedicated->value && !Q_stricmp(ent->osp_e37c, "loopback") &&
-        (int)nglog_logstyle->value == 4) {
-        sprintf(ngstats_mode, "*View ngStats (browser)");
-        RegDM_Menu[9].text = ngstats_mode;
-        RegDM_Menu[9].SelectFunc = OSP_ngStatsView;
-    } else
-#endif
-    {
-        sprintf(ngstats_mode, "*Change HUD Layout");
-        RegDM_Menu[9].text = ngstats_mode;
-        RegDM_Menu[9].SelectFunc = OSP_changeHUD;
-    }
+    Q_strlcpy(ngstats_mode, "*Change HUD Layout", sizeof(ngstats_mode));
+    RegDM_Menu[9].text = ngstats_mode;
+    RegDM_Menu[9].SelectFunc = OSP_changeHUD;
 
     OSP_setShowParams();
 
@@ -977,7 +941,7 @@ void OSP_dmReturn_menu(edict_t *ent, pmenu_t *p)
         ent->client->resp.osp_r09c--;
         EntityListAdd(ent);
         OSP_DoRankSort();
-        q2log_playerEntered(ent);
+        OSP_Stats_PlayerEnter(ent);
     }
 
     PMenu_Close(ent);
@@ -1005,110 +969,113 @@ void OSP_updateVoteMenu(edict_t *ent)
     static char kickval[32];
 
     if (!(int)vote_enable_map->value) {
-        sprintf(mapval, "Map: [LOCKED]");
+        Q_snprintf(mapval, sizeof(mapval), "Map: [LOCKED]");
         Vote_Menu[3].SelectFunc = NULL;
     } else if (!map_size) {
-        sprintf(mapval, "Map: [NOT AVAILABLE]");
+        Q_snprintf(mapval, sizeof(mapval), "Map: [NOT AVAILABLE]");
         Vote_Menu[3].SelectFunc = NULL;
     } else if (ent->client->resp.osp_r290 == -1) {
-        sprintf(mapval, "Map: [SELECT]");
+        Q_snprintf(mapval, sizeof(mapval), "Map: [SELECT]");
         Vote_Menu[3].SelectFunc = OSP_changeMap_menu;
     } else {
-        sprintf(mapval, "Map: %s", map[ent->client->resp.osp_r290].name);
+        Q_snprintf(mapval, sizeof(mapval), "Map: %s",
+                   ent->client->resp.osp_r290 < map_size ?
+                   map[ent->client->resp.osp_r290].name : "?");
         Vote_Menu[3].SelectFunc = OSP_changeMap_menu;
     }
 
     if (!(int)vote_enable_config->value) {
-        sprintf(confval, "Config: [LOCKED]");
+        Q_snprintf(confval, sizeof(confval), "Config: [LOCKED]");
         Vote_Menu[4].SelectFunc = NULL;
     } else if (!conf_size) {
-        sprintf(confval, "Config: [NOT AVAILABLE]");
+        Q_snprintf(confval, sizeof(confval), "Config: [NOT AVAILABLE]");
         Vote_Menu[4].SelectFunc = NULL;
     } else if (ent->client->resp.osp_r258 == -1) {
-        sprintf(confval, "Config: [SELECT]");
+        Q_snprintf(confval, sizeof(confval), "Config: [SELECT]");
         Vote_Menu[4].SelectFunc = OSP_changeConfig_menu;
     } else {
         // The description if the config has one, otherwise its filename, and
         // either way clipped to 22 characters so the line still fits.
         char cfg[24];
 
-        if (conf_info[ent->client->resp.osp_r258][0])
-            strncpy(cfg, conf_info[ent->client->resp.osp_r258], 22);
+        if (ent->client->resp.osp_r258 >= conf_size)
+            Q_strlcpy(cfg, "?", sizeof(cfg));
+        else if (conf_info[ent->client->resp.osp_r258][0])
+            Q_strlcpy(cfg, conf_info[ent->client->resp.osp_r258], 23);
         else
-            strncpy(cfg, conf_name[ent->client->resp.osp_r258], 22);
-        cfg[22] = 0;
-        sprintf(confval, "Config: %s", cfg);
+            Q_strlcpy(cfg, conf_name[ent->client->resp.osp_r258], 23);
+        Q_snprintf(confval, sizeof(confval), "Config: %s", cfg);
         Vote_Menu[4].SelectFunc = OSP_changeConfig_menu;
     }
 
     if (!(int)vote_enable_toggles->value) {
-        sprintf(togglesval, "Item toggles [LOCKED]");
+        Q_snprintf(togglesval, sizeof(togglesval), "Item toggles [LOCKED]");
         Vote_Menu[5].SelectFunc = NULL;
     } else {
-        sprintf(togglesval, "Item toggles...");
+        Q_snprintf(togglesval, sizeof(togglesval), "Item toggles...");
         Vote_Menu[5].SelectFunc = OSP_voteMenu2;
     }
 
     if (!(int)vote_enable_bots->value) {
-        sprintf(botsval, "Gladiator Bots [LOCKED]");
+        Q_snprintf(botsval, sizeof(botsval), "Gladiator Bots [LOCKED]");
         Vote_Menu[6].SelectFunc = NULL;
     } else {
-        sprintf(botsval, "Gladiator Bots...");
+        Q_snprintf(botsval, sizeof(botsval), "Gladiator Bots...");
         Vote_Menu[6].SelectFunc = OSP_botMenu;
     }
 
     if (!(int)vote_enable_time->value) {
-        sprintf(timeval, "Timelimit: [LOCKED]");
+        Q_snprintf(timeval, sizeof(timeval), "Timelimit: [LOCKED]");
         Vote_Menu[7].SelectFunc = NULL;
     } else if (!ent->client->resp.osp_r2a0) {
-        sprintf(timeval, "Timelimit: OFF");
+        Q_snprintf(timeval, sizeof(timeval), "Timelimit: OFF");
         Vote_Menu[7].SelectFunc = OSP_changeTime_menu;
     } else {
-        sprintf(timeval, "Timelimit: %d", ent->client->resp.osp_r2a0);
+        Q_snprintf(timeval, sizeof(timeval), "Timelimit: %d", ent->client->resp.osp_r2a0);
         Vote_Menu[7].SelectFunc = OSP_changeTime_menu;
     }
 
     if (!(int)vote_enable_frag->value) {
-        sprintf(fragval, "Fraglimit: [LOCKED]");
+        Q_snprintf(fragval, sizeof(fragval), "Fraglimit: [LOCKED]");
         Vote_Menu[8].SelectFunc = NULL;
     } else if (!ent->client->resp.osp_r25c) {
-        sprintf(fragval, "Fraglimit: NONE");
+        Q_snprintf(fragval, sizeof(fragval), "Fraglimit: NONE");
         Vote_Menu[8].SelectFunc = OSP_changeFrag_menu;
     } else {
-        sprintf(fragval, "Fraglimit: %d", ent->client->resp.osp_r25c);
+        Q_snprintf(fragval, sizeof(fragval), "Fraglimit: %d", ent->client->resp.osp_r25c);
         Vote_Menu[8].SelectFunc = OSP_changeFrag_menu;
     }
 
     if (!(int)vote_enable_hook->value) {
-        sprintf(hookval, "The Hook: [LOCKED]");
+        Q_snprintf(hookval, sizeof(hookval), "The Hook: [LOCKED]");
         Vote_Menu[9].SelectFunc = NULL;
     } else if (!ent->client->resp.osp_r260) {
-        sprintf(hookval, "The Hook: DISABLED");
+        Q_snprintf(hookval, sizeof(hookval), "The Hook: DISABLED");
         Vote_Menu[9].SelectFunc = OSP_changeHook_menu;
     } else {
-        sprintf(hookval, "The Hook: ENABLED");
+        Q_snprintf(hookval, sizeof(hookval), "The Hook: ENABLED");
         Vote_Menu[9].SelectFunc = OSP_changeHook_menu;
     }
 
     if (!(int)vote_enable_runes->value) {
-        sprintf(runesval, "Runes: [LOCKED]");
+        Q_snprintf(runesval, sizeof(runesval), "Runes: [LOCKED]");
         Vote_Menu[10].SelectFunc = NULL;
     } else if (!ent->client->resp.osp_r298) {
-        sprintf(runesval, "Runes: DISABLED");
+        Q_snprintf(runesval, sizeof(runesval), "Runes: DISABLED");
         Vote_Menu[10].SelectFunc = OSP_changeRunes_menu;
     } else {
-        sprintf(runesval, "Runes: ENABLED");
+        Q_snprintf(runesval, sizeof(runesval), "Runes: ENABLED");
         Vote_Menu[10].SelectFunc = OSP_changeRunes_menu;
     }
 
     if (!(int)vote_enable_kick->value) {
-        sprintf(kickval, "Kick: [LOCKED]");
+        Q_snprintf(kickval, sizeof(kickval), "Kick: [LOCKED]");
         Vote_Menu[11].SelectFunc = NULL;
     } else if (ent->client->resp.osp_r268 == -1) {
-        sprintf(kickval, "Kick: [SELECT]");
+        Q_snprintf(kickval, sizeof(kickval), "Kick: [SELECT]");
         Vote_Menu[11].SelectFunc = OSP_changeKick_menu;
     } else {
-        sprintf(kickval, "Kick: %s",
+        Q_snprintf(kickval, sizeof(kickval), "Kick: %s",
                 (char *)&ent->client->resp.osp_r26c[1]);
         Vote_Menu[11].SelectFunc = OSP_changeKick_menu;
     }
@@ -1152,58 +1119,58 @@ void OSP_updateVoteMenu2(edict_t *ent)
 
     {
         if (ent->client->resp.osp_r2a4 & 1)
-            sprintf(quadval, "Allow Quad: YES");
+            Q_snprintf(quadval, sizeof(quadval), "Allow Quad: YES");
         else
-            sprintf(quadval, "Allow Quad: NO");
+            Q_snprintf(quadval, sizeof(quadval), "Allow Quad: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 2)
-            sprintf(invulval, "Allow Invul: YES");
+            Q_snprintf(invulval, sizeof(invulval), "Allow Invul: YES");
         else
-            sprintf(invulval, "Allow Invul: NO");
+            Q_snprintf(invulval, sizeof(invulval), "Allow Invul: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 4)
-            sprintf(qdropval, "Drop Quad: YES");
+            Q_snprintf(qdropval, sizeof(qdropval), "Drop Quad: YES");
         else
-            sprintf(qdropval, "Drop Quad: NO");
+            Q_snprintf(qdropval, sizeof(qdropval), "Drop Quad: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 8)
-            sprintf(bfgval, "Allow BFG: YES");
+            Q_snprintf(bfgval, sizeof(bfgval), "Allow BFG: YES");
         else
-            sprintf(bfgval, "Allow BFG: NO");
+            Q_snprintf(bfgval, sizeof(bfgval), "Allow BFG: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 0x10)
-            sprintf(parmorval, "Allow Power Armor: YES");
+            Q_snprintf(parmorval, sizeof(parmorval), "Allow Power Armor: YES");
         else
-            sprintf(parmorval, "Allow Power Armor: NO");
+            Q_snprintf(parmorval, sizeof(parmorval), "Allow Power Armor: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 0x20)
-            sprintf(wstayval, "Weapons Stay: YES");
+            Q_snprintf(wstayval, sizeof(wstayval), "Weapons Stay: YES");
         else
-            sprintf(wstayval, "Weapons Stay: NO");
+            Q_snprintf(wstayval, sizeof(wstayval), "Weapons Stay: NO");
     }
 
     {
         if (ent->client->resp.osp_r2a4 & 0x40)
-            sprintf(hselfval, "Hurt Self: YES");
+            Q_snprintf(hselfval, sizeof(hselfval), "Hurt Self: YES");
         else
-            sprintf(hselfval, "Hurt Self: NO");
+            Q_snprintf(hselfval, sizeof(hselfval), "Hurt Self: NO");
     }
 
     if (m_mode > 1) {
         if (ent->client->resp.osp_r2a4 & 0x80)
-            sprintf(hteamval, "Hurt Team: YES");
+            Q_snprintf(hteamval, sizeof(hteamval), "Hurt Team: YES");
         else
-            sprintf(hteamval, "Hurt Team: NO");
+            Q_snprintf(hteamval, sizeof(hteamval), "Hurt Team: NO");
     } else {
         hteamval[0] = 0;
         Vote_Menu2[10].SelectFunc = NULL;
@@ -1257,24 +1224,24 @@ void OSP_updateBotMenu(edict_t *ent)
     int         t;
 
     if (ent->client->resp.osp_r29c == -1)
-        sprintf(specval, "[SELECT]");
+        Q_snprintf(specval, sizeof(specval), "[SELECT]");
     else {
         for (ncount = 0, b = botlist; b; b = b->next, ncount++)
             ;
 
         if (!ncount)
-            sprintf(specval, "[NONE AVAILABLE]");
+            Q_snprintf(specval, sizeof(specval), "[NONE AVAILABLE]");
         else {
             for (t = 0, b = botlist; b && t < ent->client->resp.osp_r29c; b = b->next, t++)
                 ;
             if (b)
-                strcpy(specval, b->name);
+                Q_strlcpy(specval, b->name, sizeof(specval));
         }
     }
 
-    sprintf(addval, "*Add random bots: %d", ent->client->resp.osp_r250);
-    sprintf(removeval, "*Remove random bots: %d", ent->client->resp.osp_r294);
-    sprintf(numbotsval, "Total active bots: %d", botglobals.numbots);
+    Q_snprintf(addval, sizeof(addval), "*Add random bots: %d", ent->client->resp.osp_r250);
+    Q_snprintf(removeval, sizeof(removeval), "*Remove random bots: %d", ent->client->resp.osp_r294);
+    Q_snprintf(numbotsval, sizeof(numbotsval), "Total active bots: %d", botglobals.numbots);
 
     addidx = ent->client->resp.osp_r250;
     removeidx = ent->client->resp.osp_r294;
@@ -1336,50 +1303,50 @@ void OSP_updateProposalMenu(edict_t *ent)
 
     switch (vote_item) {
     case 1:
-        sprintf(proposal1, "Change map to %s", vote_value);
+        Q_snprintf(proposal1, sizeof(proposal1), "Change map to %s", vote_value);
         break;
     case 2:
-        sprintf(proposal1, "Set server configuration to");
-        sprintf(proposal2, "%s", vote_value);
+        Q_snprintf(proposal1, sizeof(proposal1), "Set server configuration to");
+        Q_snprintf(proposal2, sizeof(proposal2), "%s", vote_value);
         break;
     case 4:
         if (!Q_atoi(vote_value))
-            sprintf(proposal1, "Change timelimit to OFF");
+            Q_snprintf(proposal1, sizeof(proposal1), "Change timelimit to OFF");
         else
-            sprintf(proposal1, "Change timelimit to %s", vote_value);
+            Q_snprintf(proposal1, sizeof(proposal1), "Change timelimit to %s", vote_value);
         break;
     case 8:
         if (!Q_atoi(vote_value))
-            sprintf(proposal1, "Change fraglimit to NONE");
+            Q_snprintf(proposal1, sizeof(proposal1), "Change fraglimit to NONE");
         else
-            sprintf(proposal1, "Change fraglimit to %s", vote_value);
+            Q_snprintf(proposal1, sizeof(proposal1), "Change fraglimit to %s", vote_value);
         break;
     case 0x10:
         if (Q_atoi(vote_value))
-            sprintf(proposal1, "Set the hook to ENABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the hook to ENABLED");
         else
-            sprintf(proposal1, "Set the hook to DISABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the hook to DISABLED");
         break;
     case 0x800:
         if (Q_atoi(vote_value))
-            sprintf(proposal1, "Set runes to ENABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set runes to ENABLED");
         else
-            sprintf(proposal1, "Set runes to DISABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set runes to DISABLED");
         break;
     case 0x40:
         if (Q_atoi(vote_value))
-            sprintf(proposal1, "Set the BFG to ENABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the BFG to ENABLED");
         else
-            sprintf(proposal1, "Set the BFG to DISABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the BFG to DISABLED");
         break;
     case 0x80:
         if (Q_atoi(vote_value))
-            sprintf(proposal1, "Set the Quad to ENABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the Quad to ENABLED");
         else
-            sprintf(proposal1, "Set the Quad to DISABLED");
+            Q_snprintf(proposal1, sizeof(proposal1), "Set the Quad to DISABLED");
         break;
     case 0x1000:
-        sprintf(proposal1, "Kick UNKNOWN");
+        Q_snprintf(proposal1, sizeof(proposal1), "Kick UNKNOWN");
         {
             edict_t     *other;
             int         i;
@@ -1390,26 +1357,26 @@ void OSP_updateProposalMenu(edict_t *ent)
                     other->client->resp.clientid != Q_atoi(vote_value))
                     continue;
 
-                sprintf(proposal1, "Kick %s", other->client->pers.greenname);
+                Q_snprintf(proposal1, sizeof(proposal1), "Kick %s", other->client->pers.greenname);
                 break;
             }
         }
         break;
     case 0x100:
-        sprintf(proposal1, "Add 1 Gladiator bot");
+        Q_snprintf(proposal1, sizeof(proposal1), "Add 1 Gladiator bot");
         break;
     case 0x200:
-        sprintf(proposal1, "Add %s Gladiator bots", vote_value);
+        Q_snprintf(proposal1, sizeof(proposal1), "Add %s Gladiator bots", vote_value);
         break;
     case 0x400:
-        sprintf(proposal1, "Remove %s Gladiator bots", vote_value);
+        Q_snprintf(proposal1, sizeof(proposal1), "Remove %s Gladiator bots", vote_value);
         break;
     default:
-        sprintf(proposal1, "Umm, what were we voting for?");
+        Q_snprintf(proposal1, sizeof(proposal1), "Umm, what were we voting for?");
         break;
     }
 
-    OSP_menuVotePercent((edict_t *)votingStatus, minimum_vote);
+    OSP_menuVotePercent(votingStatus, sizeof(votingStatus), minimum_vote, sizeof(minimum_vote));
 
     Proposal_Menu[4].text = proposal1;
     Proposal_Menu[5].text = proposal2;
@@ -1471,65 +1438,66 @@ void OSP_updateProposalMenu2(edict_t *ent)
     hteamval[0] = 0;
 
     if ((Q_atoi(vote_value) & 1) == (item_settings & 1))
-        strcpy(quadval, "*");
+        Q_strlcpy(quadval, "*", sizeof(quadval));
     if (Q_atoi(vote_value) & 1)
-        strcat(quadval, "Allow Quad: YES");
+        Q_strlcat(quadval, "Allow Quad: YES", sizeof(quadval));
     else
-        strcat(quadval, "Allow Quad: NO");
+        Q_strlcat(quadval, "Allow Quad: NO", sizeof(quadval));
 
     if ((Q_atoi(vote_value) & 2) == (item_settings & 2))
-        strcpy(invulval, "*");
+        Q_strlcpy(invulval, "*", sizeof(invulval));
     if (Q_atoi(vote_value) & 2)
-        strcat(invulval, "Allow Invul: YES");
+        Q_strlcat(invulval, "Allow Invul: YES", sizeof(invulval));
     else
-        strcat(invulval, "Allow Invul: NO");
+        Q_strlcat(invulval, "Allow Invul: NO", sizeof(invulval));
 
     if ((Q_atoi(vote_value) & 4) == (item_settings & 4))
-        strcpy(qdropval, "*");
+        Q_strlcpy(qdropval, "*", sizeof(qdropval));
     if (Q_atoi(vote_value) & 4)
-        strcat(qdropval, "Drop Quad: YES");
+        Q_strlcat(qdropval, "Drop Quad: YES", sizeof(qdropval));
     else
-        strcat(qdropval, "Drop Quad: NO");
+        Q_strlcat(qdropval, "Drop Quad: NO", sizeof(qdropval));
 
     if ((Q_atoi(vote_value) & 8) == (item_settings & 8))
-        strcpy(bfgval, "*");
+        Q_strlcpy(bfgval, "*", sizeof(bfgval));
     if (Q_atoi(vote_value) & 8)
-        strcat(bfgval, "Allow BFG: YES");
+        Q_strlcat(bfgval, "Allow BFG: YES", sizeof(bfgval));
     else
-        strcat(bfgval, "Allow BFG: NO");
+        Q_strlcat(bfgval, "Allow BFG: NO", sizeof(bfgval));
 
     if ((Q_atoi(vote_value) & 0x10) == (item_settings & 0x10))
-        strcpy(parmorval, "*");
+        Q_strlcpy(parmorval, "*", sizeof(parmorval));
     if (Q_atoi(vote_value) & 0x10)
-        strcat(parmorval, "Allow Power Armor: YES");
+        Q_strlcat(parmorval, "Allow Power Armor: YES", sizeof(parmorval));
     else
-        strcat(parmorval, "Allow Power Armor: NO");
+        Q_strlcat(parmorval, "Allow Power Armor: NO", sizeof(parmorval));
 
     if ((Q_atoi(vote_value) & 0x20) == (item_settings & 0x20))
-        strcpy(wstayval, "*");
+        Q_strlcpy(wstayval, "*", sizeof(wstayval));
     if (Q_atoi(vote_value) & 0x20)
-        strcat(wstayval, "Weapons Stay: YES");
+        Q_strlcat(wstayval, "Weapons Stay: YES", sizeof(wstayval));
     else
-        strcat(wstayval, "Weapons Stay: NO");
+        Q_strlcat(wstayval, "Weapons Stay: NO", sizeof(wstayval));
 
     if ((Q_atoi(vote_value) & 0x40) == (item_settings & 0x40))
-        strcpy(hselfval, "*");
+        Q_strlcpy(hselfval, "*", sizeof(hselfval));
     if (Q_atoi(vote_value) & 0x40)
-        strcat(hselfval, "Hurt Self: YES");
+        Q_strlcat(hselfval, "Hurt Self: YES", sizeof(hselfval));
     else
-        strcat(hselfval, "Hurt Self: NO");
+        Q_strlcat(hselfval, "Hurt Self: NO", sizeof(hselfval));
 
     if (m_mode > 1) {
         if ((Q_atoi(vote_value) & 0x80) == (item_settings & 0x80))
-            strcpy(hteamval, "*");
+            Q_strlcpy(hteamval, "*", sizeof(hteamval));
         if (Q_atoi(vote_value) & 0x80)
-            strcat(hteamval, "Hurt Team: YES");
+            Q_strlcat(hteamval, "Hurt Team: YES", sizeof(hteamval));
         else
-            strcat(hteamval, "Hurt Team: NO");
+            Q_strlcat(hteamval, "Hurt Team: NO", sizeof(hteamval));
     } else
         hteamval[0] = 0;
 
-    OSP_menuVotePercent((edict_t *)votingStatus, minimum_vote);
+    OSP_menuVotePercent(votingStatus, sizeof(votingStatus), minimum_vote,
+                        sizeof(minimum_vote));
 
     Proposal_Menu2[3].text = quadval;
     Proposal_Menu2[4].text = invulval;
@@ -1550,10 +1518,11 @@ void OSP_updateProposalMenu2(edict_t *ent)
 
 // gamex86.dll: 10033452..10033485
 // gamei386.so: 0006073C..00060795
-void OSP_menuVotePercent(edict_t *ent, char *out)
+void OSP_menuVotePercent(char *pct, size_t pctsize, char *out, size_t outsize)
 {
-    OSP_votePercent(ent, 3);
-    sprintf(out, "%d%% Needed to Decide", (int)vote_threshold->value);
+    OSP_voteSummary(pct, pctsize);
+    Q_snprintf(out, outsize, "%d%% Needed to Decide",
+               (int)vote_threshold->value);
 }
 
 // The five "cycle a value" vote-menu leaves. They share one shape: refuse if
@@ -1577,11 +1546,18 @@ void OSP_proposeVote_menu(edict_t *ent, pmenu_t *p)
         return;
     }
     if (ent->client->resp.osp_r254 == 1) {
-        OSP_vote_cmd(ent, 1, 3, "map", map[ent->client->resp.osp_r290].name);
+        // the map list can be reloaded by a config vote between the menu
+        // opening and this key press
+        if (ent->client->resp.osp_r290 >= 0 &&
+            ent->client->resp.osp_r290 < map_size && map)
+            OSP_vote_cmd(ent, 1, 3, "map",
+                         map[ent->client->resp.osp_r290].name);
         PMenu_Close(ent);
         return;
     }
-    if (ent->client->resp.osp_r254 == 2) {
+    if (ent->client->resp.osp_r254 == 2 &&
+        ent->client->resp.osp_r258 >= 0 &&
+        ent->client->resp.osp_r258 < conf_size) {
         // Prefer the config's description; fall back to its filename.
         if (conf_info[ent->client->resp.osp_r258][0])
             OSP_vote_cmd(ent, 1, 3, "config",
@@ -1593,55 +1569,55 @@ void OSP_proposeVote_menu(edict_t *ent, pmenu_t *p)
         return;
     }
     if (ent->client->resp.osp_r254 == 4) {
-        sprintf(value, "%d", ent->client->resp.osp_r2a0);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r2a0);
         OSP_vote_cmd(ent, 1, 3, "timelimit", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 8) {
-        sprintf(value, "%d", ent->client->resp.osp_r25c);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r25c);
         OSP_vote_cmd(ent, 1, 3, "fraglimit", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x10) {
-        sprintf(value, "%d", ent->client->resp.osp_r260);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r260);
         OSP_vote_cmd(ent, 1, 3, "hook", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x200) {
-        sprintf(value, "%d", ent->client->resp.osp_r298);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r298);
         OSP_vote_cmd(ent, 1, 3, "runes", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x20) {
-        sprintf(value, "%d", ent->client->resp.osp_r2a4);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r2a4);
         OSP_vote_cmd(ent, 1, 3, "toggles", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x400) {
-        sprintf(value, "%d", (char)ent->client->resp.osp_r26c[0]);
+        Q_snprintf(value, sizeof(value), "%d", (char)ent->client->resp.osp_r26c[0]);
         OSP_vote_cmd(ent, 1, 3, "kick", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x40) {
-        sprintf(value, "%d", ent->client->resp.osp_r29c);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r29c);
         OSP_vote_cmd(ent, 1, 3, "specbot", value);
         PMenu_Close(ent);
         return;
     }
     if (ent->client->resp.osp_r254 == 0x80) {
-        sprintf(value, "%d", ent->client->resp.osp_r250);
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r250);
         OSP_vote_cmd(ent, 1, 3, "addbots", value);
         PMenu_Close(ent);
         return;
     }
 
-    sprintf(value, "%d", ent->client->resp.osp_r294);
+    Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r294);
     OSP_vote_cmd(ent, 1, 3, "rembots", value);
     PMenu_Close(ent);
 }
@@ -1821,13 +1797,10 @@ void OSP_changeRunes_menu(edict_t *ent, pmenu_t *p)
 void OSP_changeKick_menu(edict_t *ent, pmenu_t *p)
 {
     edict_t     *other;
-    // Dead: set after each strcpy, never read.
-    int         res;                    // invented name
     int         i;
     int         n;
     int         was;
 
-    res = 0;
     was = ent->client->resp.osp_r268;
     if (ent->client->resp.osp_r254 && ent->client->resp.osp_r254 != 0x400) {
         gi.cprintf(ent, PRINT_HIGH,
@@ -1854,9 +1827,9 @@ void OSP_changeKick_menu(edict_t *ent, pmenu_t *p)
             ent->client->resp.osp_r268 = n;
             ent->client->resp.osp_r26c[0] =
                 (byte)other->client->resp.clientid;
-            strcpy((char *)&ent->client->resp.osp_r26c[1],
-                   other->client->pers.netname);
-            res = 1;
+            Q_strlcpy((char *)&ent->client->resp.osp_r26c[1],
+                      other->client->pers.netname,
+                      sizeof(ent->client->resp.osp_r26c) - 1);
             break;
         }
         if (ent->client->resp.osp_r268 == was)
@@ -1879,9 +1852,9 @@ void OSP_changeKick_menu(edict_t *ent, pmenu_t *p)
             ent->client->resp.osp_r268 = n;
             ent->client->resp.osp_r26c[0] =
                 (byte)other->client->resp.clientid;
-            strcpy((char *)&ent->client->resp.osp_r26c[1],
-                   other->client->pers.netname);
-            res = 1;
+            Q_strlcpy((char *)&ent->client->resp.osp_r26c[1],
+                      other->client->pers.netname,
+                      sizeof(ent->client->resp.osp_r26c) - 1);
             break;
         }
         if (ent->client->resp.osp_r268 == was)
@@ -1957,7 +1930,7 @@ void OSP_addSpecificBot_menu(edict_t *ent, pmenu_t *p)
     } else {
         for (t = 0, b = botlist; b && t < ent->client->resp.osp_r29c; b = b->next, t++)
             ;
-        strcpy(voted_botname, b->name);
+        Q_strlcpy(voted_botname, b->name, sizeof(voted_botname));
         ent->client->resp.osp_r254 = 0x40;
     }
 
@@ -2051,7 +2024,8 @@ int OSP_updateInviteMenu(edict_t *ent)
     static int  num_team;
     static char teamname[32];
 
-    sprintf(teamname, "%s", teams[ent->client->resp.osp_r2cc].netname);
+    Q_snprintf(teamname, sizeof(teamname), "%s",
+               OSP_teamNameFor(ent->client->resp.osp_r2cc));
     num_team = ent->client->resp.osp_r078 - 1;
     Invite_Menu[7].text = teamname;
     Invite_Menu[11].arg = &num_team;
@@ -2098,14 +2072,14 @@ int OSP_updateAdminMenu(edict_t *ent)
     static char adminmsg[32];
 
     if (m_mode > 0) {
-        sprintf(match_control, "*Match Control");
+        Q_snprintf(match_control, sizeof(match_control), "*Match Control");
         AdminMain_Menu[9].SelectFunc = NULL;
         if (m_mode > 1)
             AdminMain_Menu[12].SelectFunc = OSP_returnMainTeam_menu;
         else
             AdminMain_Menu[12].SelectFunc = OSP_returnMainDM_menu;
     } else {
-        sprintf(match_control, " ");
+        Q_snprintf(match_control, sizeof(match_control), " ");
         AdminMain_Menu[9].SelectFunc = NULL;
         AdminMain_Menu[12].SelectFunc = OSP_returnMainDM_menu;
     }
@@ -2145,67 +2119,69 @@ int OSP_updateAdminSelectMenu(edict_t *ent)
     int     which = ent->client->resp.osp_r238;     // invented name
 
     if (which == 1) {
-        strcpy(title, "[ KICK Player Menu ]");
-        strcpy(header, "*Select player to KICK:");
+        Q_strlcpy(title, "[ KICK Player Menu ]", sizeof(title));
+        Q_strlcpy(header, "*Select player to KICK:", sizeof(header));
 
         if (ent->client->resp.osp_r290 == -1) {
-            strcpy(itemval, "*[ SELECT ]");
-            strcpy(playeripinfo, " ");
-            strcpy(actioninfo, " ");
+            Q_strlcpy(itemval, "*[ SELECT ]", sizeof(itemval));
+            Q_strlcpy(playeripinfo, " ", sizeof(playeripinfo));
+            Q_strlcpy(actioninfo, " ", sizeof(actioninfo));
             AdminSelect_Menu[11].SelectFunc = NULL;
         } else {
-            sprintf(itemval, "%s",
+            Q_snprintf(itemval, sizeof(itemval), "%s",
                     game.clients[ent->client->resp.osp_r290].pers.netname);
-            sprintf(playeripinfo, "[ %s ]",
+            Q_snprintf(playeripinfo, sizeof(playeripinfo), "[ %s ]",
                     g_edicts[ent->client->resp.osp_r290 + 1].osp_e37c);
-            strcpy(actioninfo, "*KICK selected player");
+            Q_strlcpy(actioninfo, "*KICK selected player", sizeof(actioninfo));
             AdminSelect_Menu[11].SelectFunc = OSP_playerAdminChoose;
         }
         AdminSelect_Menu[4].SelectFunc = OSP_playerAdminSelect_menu;
     } else if (which == 2) {
-        strcpy(title, "[ *BAN* Player Menu ]");
-        strcpy(header, "*Select player to *BAN*:");
+        Q_strlcpy(title, "[ *BAN* Player Menu ]", sizeof(title));
+        Q_strlcpy(header, "*Select player to *BAN*:", sizeof(header));
 
         if (ent->client->resp.osp_r290 == -1) {
-            strcpy(itemval, "*[ SELECT ]");
-            strcpy(playeripinfo, " ");
-            strcpy(actioninfo, " ");
+            Q_strlcpy(itemval, "*[ SELECT ]", sizeof(itemval));
+            Q_strlcpy(playeripinfo, " ", sizeof(playeripinfo));
+            Q_strlcpy(actioninfo, " ", sizeof(actioninfo));
             AdminSelect_Menu[11].SelectFunc = NULL;
         } else {
-            sprintf(itemval, "%s",
+            Q_snprintf(itemval, sizeof(itemval), "%s",
                     game.clients[ent->client->resp.osp_r290].pers.netname);
-            sprintf(playeripinfo, "[ %s ]",
+            Q_snprintf(playeripinfo, sizeof(playeripinfo), "[ %s ]",
                     g_edicts[ent->client->resp.osp_r290 + 1].osp_e37c);
-            strcpy(actioninfo, "*BAN selected player");
+            Q_strlcpy(actioninfo, "*BAN selected player", sizeof(actioninfo));
             AdminSelect_Menu[11].SelectFunc = OSP_playerAdminChoose;
         }
         AdminSelect_Menu[4].SelectFunc = OSP_playerAdminSelect_menu;
     } else if (which == 4) {
-        strcpy(title, "[ Map Selection Menu ]");
-        strcpy(header, "*Select new map to load:");
-        strcpy(playeripinfo, " ");
+        Q_strlcpy(title, "[ Map Selection Menu ]", sizeof(title));
+        Q_strlcpy(header, "*Select new map to load:", sizeof(header));
+        Q_strlcpy(playeripinfo, " ", sizeof(playeripinfo));
         AdminSelect_Menu[4].SelectFunc = OSP_mapAdminSelect_menu;
         AdminSelect_Menu[11].SelectFunc = OSP_mapAdminChoose;
 
         if (!map_size) {
-            sprintf(itemval, "[ NO MAPS AVAILABLE ]");
-            sprintf(actioninfo, " ");
+            Q_snprintf(itemval, sizeof(itemval), "[ NO MAPS AVAILABLE ]");
+            Q_snprintf(actioninfo, sizeof(actioninfo), " ");
             AdminSelect_Menu[4].SelectFunc = NULL;
             AdminSelect_Menu[11].SelectFunc = NULL;
         } else if (ent->client->resp.osp_r290 == -1) {
-            strcpy(itemval, "*[ SELECT ]");
-            sprintf(actioninfo, " ");
+            Q_strlcpy(itemval, "*[ SELECT ]", sizeof(itemval));
+            Q_snprintf(actioninfo, sizeof(actioninfo), " ");
             AdminSelect_Menu[11].SelectFunc = NULL;
         } else {
-            sprintf(itemval, "%s", map[ent->client->resp.osp_r290].name);
-            strcpy(actioninfo, "*Load selected map");
+            Q_snprintf(itemval, sizeof(itemval), "%s",
+                   ent->client->resp.osp_r290 < map_size ?
+                   map[ent->client->resp.osp_r290].name : "?");
+            Q_strlcpy(actioninfo, "*Load selected map", sizeof(actioninfo));
             AdminSelect_Menu[11].SelectFunc = OSP_mapAdminChoose;
         }
     } else {
-        strcpy(title, "[ ERROR ERROR ]");
-        strcpy(header, "*ERROR IN ADMIN MENU");
-        strcpy(itemval, " ");
-        strcpy(playeripinfo, " ");
+        Q_strlcpy(title, "[ ERROR ERROR ]", sizeof(title));
+        Q_strlcpy(header, "*ERROR IN ADMIN MENU", sizeof(header));
+        Q_strlcpy(itemval, " ", sizeof(itemval));
+        Q_strlcpy(playeripinfo, " ", sizeof(playeripinfo));
     }
 
     AdminSelect_Menu[1].text = title;
@@ -2288,9 +2264,10 @@ void OSP_mapAdminChoose(edict_t *ent, pmenu_t *p)
     sel = ent->client->resp.osp_r290;
     PMenu_Close(ent);
 
-    if (sel > -1 && OSP_mapExists(ent, map[sel].name, true)) {
+    if (sel > -1 && sel < map_size && map &&
+        OSP_mapExists(ent, map[sel].name, true)) {
         sl_SoftGameEnd(&gi, level);
-        q2log_gameEnd("referee map change", 0);
+        OSP_Stats_MatchEnd("referee map change");
         manual_map = 1;
         EndDMLevel();
         return;
@@ -2309,7 +2286,7 @@ void OSP_playerAdminChoose(edict_t *ent, pmenu_t *p)
 {
     edict_t     *target = g_edicts + ent->client->resp.osp_r290 + 1;
 
-    if (ent->client->resp.osp_r290 > -1) {
+    if (ent->client->resp.osp_r290 > -1 && target->client) {
         if (ent->client->resp.osp_r238 == 2)
             OSP_rban_cmd(ent, target->client->pers.netname);
         else if (target == ent)
