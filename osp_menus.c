@@ -2069,7 +2069,7 @@ int OSP_updateAdminMenu(edict_t *ent)
     static char match_control[32];
     // Nothing in either image refers to this one.  Only its place and size are
     // evidence: real's .bss has 64 bytes here where one line needs 32.
-    static char adminmsg[32];
+    static q_unused char adminmsg[32];
 
     if (m_mode > 0) {
         Q_snprintf(match_control, sizeof(match_control), "*Match Control");
