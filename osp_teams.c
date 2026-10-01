@@ -15,6 +15,36 @@ int frag_offset;
 
 /*
 ==============
+OSP_stripStuffChars
+
+A player-controlled token (a team skin or team name) is later delivered to the
+OTHER clients on the team through svc_stufftext -- e.g. "skin %s" or
+"set default_teamname \"%s\"".  The receiving client executes that text as a
+console command line, where ';' and a newline separate commands, '"' delimits
+arguments and '$' triggers macro expansion.  Left unfiltered, a value such as
+  teamskin "x;quit"
+injects arbitrary console commands into every teammate's client.  Strip those
+bytes in place, at each point untrusted text first enters teams[].skin /
+teams[].netname, so every downstream stufftext site is safe.  Forward slash is
+kept on purpose: it is legitimate in a skin path ("male/grunt").
+==============
+*/
+static void OSP_stripStuffChars(char *s)
+{
+    char    *w = s;
+
+    for (; *s; s++) {
+        if ((unsigned char)*s < 0x20 || (unsigned char)*s == 0x7f)
+            continue;                           /* control, incl. \n \r \t */
+        if (*s == ';' || *s == '"' || *s == '$' || *s == '\\')
+            continue;                           /* separators / quote / macro */
+        *w++ = *s;
+    }
+    *w = 0;
+}
+
+/*
+==============
 OSP_teamNameFor
 
 resp.team is 2 for a client on no team, so every read of teams[] indexed by it
@@ -343,6 +373,7 @@ bool OSP_1v1Team(edict_t *ent)
             OSP_Stats_TeamRename(teams[team].netname, ent->client->pers.netname);
         Q_strlcpy(teams[team].netname, ent->client->pers.netname, 16);
         Q_strlcpy(teams[team].greenname, ent->client->pers.greenname, 16);
+        OSP_stripStuffChars(teams[team].netname);
         Q_snprintf(tmp, sizeof(tmp), "%15s", teams[team].greenname);
         gi.configstring(0x625 + team * 2, tmp);
     }
@@ -781,6 +812,8 @@ void OSP_defaultteam_cmd(edict_t *ent)
 
     Q_strlcpy(ent->osp_e3a0, gi.argv(1), sizeof(ent->osp_e3a0));
     Q_strlcpy(ent->osp_e3b0, gi.argv(2), sizeof(ent->osp_e3b0));
+    OSP_stripStuffChars(ent->osp_e3a0);
+    OSP_stripStuffChars(ent->osp_e3b0);
 }
 
 // gamex86.dll: 10039563..10039598
@@ -880,7 +913,11 @@ void OSP_teamname_cmd(edict_t *ent)
     Q_strlcpy(buf, gi.args(), 31);
 
     for (i = 0, j = 0; i < strlen(buf) && j < 15; i++) {
-        if (buf[i] == ' ')
+        /* strip spaces/control chars (original) and, additionally, the console
+           command separators, quote and macro char so a team name cannot inject
+           commands into teammates via the "set default_teamname" stufftext. */
+        if ((unsigned char)buf[i] <= ' ' || (unsigned char)buf[i] == 0x7f ||
+            buf[i] == ';' || buf[i] == '"' || buf[i] == '$' || buf[i] == '\\')
             continue;
         pname[j++] = buf[i];
     }
@@ -967,6 +1004,7 @@ void OSP_teamskin_cmd(edict_t *ent)
     gi.bprintf(PRINT_HIGH, "Team %s skin changed to \"%s\"\n",
                teams[teamidx].greenname, gi.argv(1));
     Q_strlcpy(teams[teamidx].skin, gi.argv(1), sizeof(teams[teamidx].skin));
+    OSP_stripStuffChars(teams[teamidx].skin);
     Q_snprintf(stuff, sizeof(stuff), "skin %s; set default_teamskin %s\n",
                teams[teamidx].skin, teams[teamidx].skin);
 

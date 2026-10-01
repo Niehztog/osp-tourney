@@ -1,0 +1,93 @@
+# Security review — OSP Tourney DM (q2pro-enhancements branch)
+
+This is the **hardened, playable** branch. Unlike `master` — the byte-exact
+reconstruction, whose own `docs/SECURITY_REVIEW.md` catalogues the original
+mod's defects and must reproduce every one of them for byte-identity with the
+shipped 1999–2000 binaries — this branch is meant to run against untrusted
+players, so those defects are fixed here rather than preserved.
+
+Build posture: `-Wall -D_FORTIFY_SOURCE=2 -fstack-protector-strong`, and every
+unbounded copy into a fixed buffer has been converted to a bounded
+`Q_strlcpy` / `Q_snprintf`.
+
+---
+
+## Fixed on this branch
+
+### Remote console-command injection into clients via team skin / name
+
+`OSP_teamskin_cmd`, `OSP_teamname_cmd` and `OSP_defaultteam_cmd` build a client
+console command from a player-controlled token and deliver it to the *other*
+clients on the team through `svc_stufftext`:
+
+```c
+Q_snprintf(stuff, sizeof(stuff), "skin %s; set default_teamskin %s\n",
+           teams[teamidx].skin, teams[teamidx].skin);   /* -> every teammate */
+```
+
+A `svc_stufftext` payload is executed on the receiving client as a **console
+command line**, where `;` and a newline separate commands, `"` delimits
+arguments and `$` triggers macro expansion. So a value such as
+
+```
+teamskin "x;quit"
+```
+
+injected arbitrary console commands into every teammate's client — and, because
+the tainted `teams[].skin` is re-emitted to each player who joins the team
+afterwards, into late joiners too. Reachable by any team member during warmup;
+the `team_name` / `team_skin` defaults a client sends via `_default_team_info`
+reach the same fields. This was distinct from (and not mitigated by) the buffer
+bounding above: `Q_snprintf` stops the overflow but does nothing about a `;`
+inside the value.
+
+**Fix.** `OSP_stripStuffChars()` (`osp_teams.c`) removes command separators,
+quoting, control bytes (incl. `\n`/`\r`) and the macro char `$` from untrusted
+text at the four points it first enters `teams[].skin` / `teams[].netname`:
+
+- `OSP_teamskin_cmd` — the `gi.argv(1)` skin,
+- `OSP_teamname_cmd` — folded into the existing name filter,
+- `OSP_defaultteam_cmd` — the `_default_team_info` cvars (`osp_e3a0`/`osp_e3b0`),
+- `OSP_defaultTeam` — the auto-name-from-player-name path.
+
+Sanitizing at the source covers all six downstream stufftext sites at once
+(`skin %s`, `set default_teamname/teamskin %s`, and the per-join re-emission).
+Forward slash is preserved on purpose — it is legitimate in a skin path
+(`male/grunt`). Non-team stufftext sites were checked and interpolate only
+server cvars or fixed tables (`sndcmd`, `intermission_command`), or are
+`svc_layout` rather than commands (`g_chase`), or already strip `;` (the demo
+`record` path).
+
+### Memory safety, format strings, authentication
+
+The reconstruction-era catalogue (see `master`'s `docs/SECURITY_REVIEW.md`) is
+otherwise addressed on this branch:
+
+- Every unbounded `strcpy` / `sprintf` / unterminated `strncpy` is now a bounded
+  `Q_strlcpy` / `Q_snprintf` with `sizeof` (the `OSP_kickplayer_cmd`,
+  `OSP_defaultteam_cmd`, `OSP_startDemos`, `OSP_teamskin_cmd`, `bl_spawn.c`
+  bot-name, path-buffer and `read_player_entry` sites).
+- Format-string sinks pass an explicit `"%s"` (`g_main.c`, `osp_maps.c`).
+- Referee password checks use a full `strcmp`, not a prefix compare.
+- Bot-count votes reject negative counts.
+- `OSP_playerAllow` matches addresses with the boundary-aware `OSP_addrMatch`
+  (no `1.2.3.4` → `1.2.3.40` over-ban) and scans every client slot.
+- The concealed userinfo-prefix "bot" auto-ban is removed; `bot_watch` gates on
+  the real bot flags instead.
+- The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.
+
+---
+
+## Known / accepted (design, not changed)
+
+- **Passwords solicited over the wire.** The server still asks clients to expand
+  and return `$ref_passwd` and `$ngWorldStats_password`
+  (`cmd _is_referee ...`, `cmd _ngws_client_id ...`). This is inherent to the
+  referee / ngWorldStats auto-login design; removing it would drop that feature.
+- **Self-reported speed check.** `OSP_speedCheat_cmd` trusts the client's own
+  `$timescale` reply. It is ineffective against a real cheat and only ever
+  false-positives an honest config; left in place for behavioural fidelity.
+
+For the full reconstruction-era catalogue, the byte-exactness framing and the
+per-function oracle status, see `docs/SECURITY_REVIEW.md` on the `master`
+branch.
