@@ -1,5 +1,6 @@
 #include "g_local.h"
 #include "m_player.h"
+#include "bl_redirgi.h"
 
 
 // gamex86.dll: 10009780..10009815

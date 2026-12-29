@@ -6,6 +6,8 @@
 
 #include "g_local.h"
 #include "bl_main.h"
+#include "bl_redirgi.h"
+#include "bl_spawn.h"
 
 int	overtime_timer;
 team_t	teams[2];

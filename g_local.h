@@ -710,6 +710,7 @@ void	q2log_expireItem (char *name, edict_t *ent, int arg);
 void	q2log_dropItem (char *name, int arg, edict_t *ent);
 void	q2log_logAccuracy (void);
 void	q2log_logAccuracyStats (edict_t *ent);
+void	q2log_logDeath (edict_t *self, edict_t *inflictor, edict_t *attacker);
 void	q2log_clientid_cmd (edict_t *ent);
 int		sl_Logging (game_import_t *import, char *patch);
 int		sl_OpenLogFile (game_import_t *import);
@@ -941,6 +942,8 @@ extern	gitem_t	itemlist[];
 //
 void Cmd_Help_f (edict_t *ent);
 void Cmd_Score_f (edict_t *ent);
+void Cmd_InvUse_f (edict_t *ent);
+void Cmd_Kill_f (edict_t *ent);
 
 //
 // g_items.c
@@ -1094,6 +1097,8 @@ void InitClientPersistant (gclient_t *client, qboolean full);
 void InitClientResp (gclient_t *client);
 void InitBodyQue (void);
 void ClientBeginServerFrame (edict_t *ent);
+void ClientDisconnect (edict_t *ent);
+void ClientUserinfoChanged (edict_t *ent, char *userinfo);
 
 //
 // g_player.c
@@ -1121,6 +1126,7 @@ void G_SetSpectatorStats (edict_t *ent);
 void G_CheckChaseStats (edict_t *ent);
 void ValidateSelectedItem (edict_t *ent);
 void DeathmatchScoreboardMessage (edict_t *client, edict_t *killer);
+void DeathmatchScoreboard (edict_t *ent);
 
 //
 // g_pweapon.c
@@ -1143,6 +1149,7 @@ void G_RunEntity (edict_t *ent);
 //
 // g_main.c
 //
+void EndDMLevel (void);
 void SaveClientData (void);
 void FetchClientEntData (edict_t *ent);
 
@@ -1348,6 +1355,7 @@ void	OSP_ChaseCam (edict_t *ent);
 void	OSP_startObserve (edict_t *ent);
 void	OSP_removeChaseCam (edict_t *ent);
 qboolean CameraCmd (edict_t *ent, qboolean force);
+void	CameraThink (edict_t *ent, usercmd_t *ucmd);
 int		OSP_votePercent (edict_t *ent, int what);
 
 // The join/leave helpers osp_observe.c and p_camera.c share.
@@ -1755,6 +1763,7 @@ void	 OSP_1v1QueueCheck (void);
 void	 OSP_initTeamFrags (edict_t *ent);
 void	 OSP_playerTeamFrags (edict_t *ent);
 void	 OSP_updateTeamFrags (void);
+void	 OSP_defaultteam_cmd (edict_t *ent);
 void	 OSP_defaultjoincode_cmd (edict_t *ent);
 void	 OSP_joincode_cmd (edict_t *ent);
 void	 OSP_teamname_cmd (edict_t *ent);

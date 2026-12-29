@@ -4,6 +4,7 @@
 
 #include "g_local.h"
 #include "bl_main.h"
+#include "bl_spawn.h"
 
 int	blink_on_count = 9;
 int	blink_off_count = 0;

@@ -19,6 +19,9 @@
 #define _WIN32_WINNT 0x0400
 #include "g_local.h"
 #include <errno.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 int	buffer_lines = 0;
 int	wbuffer_lines = 0;
@@ -52,7 +55,7 @@ int ngLog_init (void)
 	int		exists;
 
 	if (log_file || worldlog_file)
-		ngLog_logClose (0, NULL);
+		ngLog_logClose (0, 0);
 
 	ngLog_errorMsgClear ();
 	ngLog_initMark ();
@@ -177,7 +180,7 @@ void ngLog_logWrite (char *line, int which)
 			sprintf (__nglog_error_msg[__nglog_num_errs++],
 				"Error writing to %s: %d != %d (%d)\n",
 				__nglog_logname, wrote, len, errno);
-			ngLog_logClose (1, NULL);
+			ngLog_logClose (1, 0);
 			return;
 		}
 
@@ -203,7 +206,7 @@ void ngLog_logWrite (char *line, int which)
 			sprintf (__nglog_error_msg[__nglog_num_errs++],
 				"Error writing to ngWorldStats log: %d != %d (%d)\n",
 				wrote, len, errno);
-			ngLog_logClose (2, NULL);
+			ngLog_logClose (2, 0);
 			return;
 		}
 

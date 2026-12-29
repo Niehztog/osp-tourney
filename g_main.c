@@ -1,6 +1,8 @@
 
 #include "g_local.h"
 #include "bl_main.h"
+#include "bl_redirgi.h"
+#include "bl_spawn.h"
 
 int	endlvl_frame = 0;
 int	end_timeout = -1;

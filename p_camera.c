@@ -8,7 +8,7 @@ typedef struct entity_list_s
 	struct entity_list_s	*next;
 } entity_list_t;
 
-void CameraStaticThink (edict_t *ent, edict_t *target);
+void CameraStaticThink (edict_t *ent, usercmd_t *ucmd);
 entity_list_t *EntityListHead (void);
 entity_list_t *EntityListNext (entity_list_t *entry);
 unsigned long EntityListNumber (void);
@@ -416,9 +416,9 @@ edict_t *PlayerToFollow ()
 
 // gamex86.dll: 10007DA0..10007DB5
 // gamei386.so: 00036EC4..00036EE4
-void CameraAloneThink (edict_t *ent, edict_t *target)
+void CameraAloneThink (edict_t *ent, usercmd_t *ucmd)
 {
-	CameraStaticThink (ent, target);
+	CameraStaticThink (ent, ucmd);
 }
 
 // gamex86.dll: 10007DB5..10007E67
@@ -680,7 +680,7 @@ void UpdateValues (edict_t *ent)
 
 // gamex86.dll: 1000894B..100089C8
 // gamei386.so: 000378A4..0003798E
-void CameraFollowThink (edict_t *ent, edict_t *target)
+void CameraFollowThink (edict_t *ent, usercmd_t *ucmd)
 {
 	vec3_t	offset;
 
@@ -698,7 +698,7 @@ void CameraFollowThink (edict_t *ent, edict_t *target)
 
 // gamex86.dll: 100089C8..10008E5B
 // gamei386.so: 00037990..00037EBB
-void CameraNormalThink (edict_t *ent, edict_t *target)
+void CameraNormalThink (edict_t *ent, usercmd_t *ucmd)
 {
 	int		viscnt;
 	vec3_t	offset;
@@ -806,7 +806,7 @@ done:
 
 // gamex86.dll: 10008E5B..10008FE1
 // gamei386.so: 00037EBC..00037FF2
-void CameraStaticThink (edict_t *ent, edict_t *target)
+void CameraStaticThink (edict_t *ent, usercmd_t *ucmd)
 {
 	trace_t	tr;
 	vec3_t	epos;
@@ -840,7 +840,7 @@ void CameraStaticThink (edict_t *ent, edict_t *target)
 
 // gamex86.dll: 10008FE1..1000918A
 // gamei386.so: 00037FF4..0003821B
-void CameraThink (edict_t *ent, edict_t *target)
+void CameraThink (edict_t *ent, usercmd_t *ucmd)
 {
 	entity_list_t	*curp;
 	int				count;
@@ -885,7 +885,7 @@ ent->client->ps.pmove.gravity = 0;
 
 	// CameraAloneThink is a one-line forwarder to CameraStaticThink.
 	if (!EntityListNumber ())
-		CameraAloneThink (ent, target);
+		CameraAloneThink (ent, ucmd);
 	else
 	{
 		// An explicit forward `goto`, not an if/else.  The Follow arm then
@@ -894,11 +894,11 @@ ent->client->ps.pmove.gravity = 0;
 		if (fmode)
 			goto camera_normal;
 
-		CameraFollowThink (ent, target);
+		CameraFollowThink (ent, ucmd);
 		return;
 
 camera_normal:
-		CameraNormalThink (ent, target);
+		CameraNormalThink (ent, ucmd);
 	}
 }
 

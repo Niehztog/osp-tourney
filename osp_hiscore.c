@@ -11,6 +11,9 @@
 
 #include "g_local.h"
 #include <errno.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 // The globals this TU owns, in .bss order.
 int			hs_mode;

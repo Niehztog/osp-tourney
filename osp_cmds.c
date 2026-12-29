@@ -9,6 +9,7 @@
 #include "g_local.h"
 #include "bl_main.h"
 #include "bl_botcfg.h"
+#include "bl_redirgi.h"
 
 // The pause command's own state.  Defined HERE, not in osp_main.c: real's ELF
 // has it in the .data word after osp_display.c's motd_read, and real's DLL puts

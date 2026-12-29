@@ -9,6 +9,7 @@
 #include "g_local.h"
 #include "bl_main.h"
 #include "bl_botcfg.h"
+#include "bl_redirgi.h"
 
 pmenu_t	Team_Menu[18] =
 {

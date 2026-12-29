@@ -1,5 +1,8 @@
 
 #include "g_local.h"
+#include "bl_redirgi.h"
+#include "bl_spawn.h"
+#include "bl_main.h"
 
 typedef struct
 {
@@ -525,7 +528,6 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 	char		tskin[128];
 	int			referee;
 	int			spare;			// invented name; unreferenced, but present in real's frame
-	extern int		botglobals;
 	cvar_t		*pl_reload;
 
 	skill_level = floor (skill->value);
@@ -659,7 +661,7 @@ void SpawnEntities (char *mapname, char *entities, char *spawnpoint)
 		OSP_setupRuneSpawn (0);
 	}
 
-	botglobals = 0;
+	botglobals.numbots = 0;
 	BotInitMuzzleFlashToSoundindex ();
 	BotSpawn ();
 	BotLib_BotLoadMap (mapname);

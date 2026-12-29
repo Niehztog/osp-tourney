@@ -945,7 +945,7 @@ void q2log_logStart (void)
 {
 	if (ngloglog_status)
 	{
-		ngLog_logClose (0, NULL);
+		ngLog_logClose (0, 0);
 		ngloglog_status = 0;
 	}
 
