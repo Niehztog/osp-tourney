@@ -1643,10 +1643,17 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
             ent->client->pers.greenname[i] =
                 ent->client->pers.netname[i] + 128;
 
-        if (m_mode == 3 && ent->client->resp.entered == ENTERED_ENTERED &&
+        // A duellist's slot follows their name, filtered the way OSP_1v1Team
+        // filters it: Info_Validate passes '$', and whoever joins the slot by
+        // name has it stuffed into their console.  The range test is for a
+        // duellist with no slot -- the queue (OSP_1v1Remove) can take someone
+        // off their team while they are still playing, which leaves tnum at 2.
+        if (m_mode == 3 && (unsigned)tnum < 2 &&
+            ent->client->resp.entered == ENTERED_ENTERED &&
             !ent->client->resp.osp_r210 && !level.intermission_framenum) {
             Q_strlcpy(teams[tnum].netname, ent->client->pers.netname, 16);
             Q_strlcpy(teams[tnum].greenname, ent->client->pers.greenname, 16);
+            OSP_stripStuffChars(teams[tnum].netname);
             Q_snprintf(buf, sizeof(buf), "%15s", teams[tnum].greenname);
             gi.configstring(0x625 + tnum * 2, buf);
 

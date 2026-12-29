@@ -675,6 +675,7 @@ typedef struct {
 extern  team_t  teams[2];
 
 const char *OSP_teamNameFor(int team);
+void OSP_stripStuffChars(char *s);
 
 extern  int     sync_stat;
 extern  int     active_clients;

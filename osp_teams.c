@@ -29,7 +29,7 @@ teams[].netname, so every downstream stufftext site is safe.  Forward slash is
 kept on purpose: it is legitimate in a skin path ("male/grunt").
 ==============
 */
-static void OSP_stripStuffChars(char *s)
+void OSP_stripStuffChars(char *s)
 {
     char    *w = s;
 

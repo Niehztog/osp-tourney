@@ -564,8 +564,12 @@ int OSP_updateTeamMenu(edict_t *ent)
     static char ngstats_mode[32];
     static char client_id[32];
     static char allow_vote[32];
+    char    duelname[16];       // what a 1v1 slot is called with ent in it
     int     i;
     int     pick;
+
+    Q_strlcpy(duelname, ent->client->pers.netname, sizeof(duelname));
+    OSP_stripStuffChars(duelname);
 
     pick = -1;
     Q_snprintf(teamName[0], sizeof(teamName[0]), "*Join %s", teams[0].netname);
@@ -587,8 +591,7 @@ int OSP_updateTeamMenu(edict_t *ent)
             pick = -1;
             break;
         }
-        if (m_mode == 3 &&
-            !Q_stricmp(teams[i].netname, ent->client->pers.netname)) {
+        if (m_mode == 3 && !Q_stricmp(teams[i].netname, duelname)) {
             pick = -1;
             break;
         }
@@ -597,7 +600,7 @@ int OSP_updateTeamMenu(edict_t *ent)
     if (pick >= 0 && m_mode == 2 && ent->osp_e3a0[0])
         Q_snprintf(teamName[pick], sizeof(teamName[pick]), "*Join %s", ent->osp_e3a0);
     else if (pick >= 0 && m_mode == 3)
-        Q_snprintf(teamName[pick], sizeof(teamName[pick]), "*Join %s", ent->client->pers.netname);
+        Q_snprintf(teamName[pick], sizeof(teamName[pick]), "*Join %s", duelname);
 
     Team_Menu[1].text = titleval;
     Team_Menu[3].text = teamName[0];

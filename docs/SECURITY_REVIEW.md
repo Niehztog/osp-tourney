@@ -43,12 +43,19 @@ inside the value.
 
 **Fix.** `OSP_stripStuffChars()` (`osp_teams.c`) removes command separators,
 quoting, control bytes (incl. `\n`/`\r`) and the macro char `$` from untrusted
-text at the four points it first enters `teams[].skin` / `teams[].netname`:
+text at the five points it first enters `teams[].skin` / `teams[].netname`:
 
 - `OSP_teamskin_cmd` — the `gi.argv(1)` skin,
 - `OSP_teamname_cmd` — folded into the existing name filter,
 - `OSP_defaultteam_cmd` — the `_default_team_info` cvars (`osp_e3a0`/`osp_e3b0`),
-- `OSP_defaultTeam` — the auto-name-from-player-name path.
+- `OSP_1v1Team` — a 1v1 slot taking the name of the duellist who joins it,
+- `ClientUserinfoChanged` — the same slot following that duellist's rename.
+
+For the last two the character that matters is `$`: `Info_Validate` already
+refuses `;`, `"` and control bytes in a player name. A slot name also outlives
+the duel. Joining the slot by name copies it to the player's own default team
+name (`osp_e3a0`), which is kept across a map change and names a team in team
+play, where every player who joins that team has it stuffed.
 
 Sanitizing at the source covers all six downstream stufftext sites at once
 (`skin %s`, `set default_teamname/teamskin %s`, and the per-join re-emission).
@@ -75,6 +82,9 @@ otherwise addressed on this branch:
 - The concealed userinfo-prefix "bot" auto-ban is removed; `bot_watch` gates on
   the real bot flags instead.
 - The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.
+- `ClientUserinfoChanged` range-tests the team index before it renames a 1v1
+  slot. A duellist the queue took off their team while still playing has index 2,
+  and the rename wrote their name past the end of `teams[]`.
 
 ---
 
