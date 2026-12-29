@@ -29,15 +29,15 @@ both binaries byte-for-byte as well.
 ## Building
 
 ```
-make
+make all
 ```
 
 Produces a debug and a release build, under `debug/` and `release/`
-respectively, named `game<arch>.so` for the host architecture. Requires
-GCC or Clang on a GNU/Linux system; no dependencies beyond a standard C
-toolchain. Drop the resulting shared library into a Quake II `baseq2`-style
-game directory as `game.so` to run it with a Quake II 3.20-compatible
-engine, such as Yamagi Quake II.
+respectively, named `game<arch>.so` for the host architecture. Plain
+`make` builds only the debug one. Requires GCC or Clang on a GNU/Linux
+system; no dependencies beyond a standard C toolchain. Drop the resulting
+shared library into a Quake II `baseq2`-style game directory as `game.so`
+to run it with a Quake II 3.20-compatible engine, such as Yamagi Quake II.
 
 ## Contents
 
