@@ -980,70 +980,77 @@ void OSP_packPlayer (edict_t *ent)
 // Append a short tag for every allow_* cvar that is switched off to whatever
 // the caller has already built in buf.  The length is taken before the run and
 // compared after, so " NONE" goes on only when nothing was appended.
+//
+// The cvar locals here and in the other five functions that walk the items
+// (OSP_disableItems, OSP_checkItems, OSP_changeItems, OSP_listItems and
+// q2log_listDissedItems) have <INVENTED NAMES> with a job to do: VC6 orders a
+// frame by a hash of the names, and these give all six the frame real has.
+// Read a_ as "allow", then the item: a_g is grenades, a_c cells, a_AP the ammo
+// pack.
 // gamex86.dll: 100265E5..10026930
 // gamei386.so: 0004BA48..0004BEB5
 void OSP_listDisabledItems (char *buf)
 {
 	int		len;
-	cvar_t	*shotgun;
-	cvar_t	*supershotgun;
-	cvar_t	*machinegun;
-	cvar_t	*chaingun;
-	cvar_t	*grenadelauncher;
-	cvar_t	*rocketlauncher;
-	cvar_t	*hyperblaster;
-	cvar_t	*railgun;
-	cvar_t	*bfg;
-	cvar_t	*grenades;
-	cvar_t	*powerscreen;
-	cvar_t	*powershield;
-	cvar_t	*quad;
-	cvar_t	*invul;
+	cvar_t	*a_sg;
+	cvar_t	*a_ssg;
+	cvar_t	*a_mg;
+	cvar_t	*a_cg;
+	cvar_t	*a_gl;
+	cvar_t	*a_rl;
+	cvar_t	*a_hb;
+	cvar_t	*a_rg;
+	cvar_t	*a_bfg;
+	cvar_t	*a_g;
+	cvar_t	*a_pscreen;
+	cvar_t	*a_pshield;
+	cvar_t	*a_Quad;
+	cvar_t	*a_invul;
 
-	shotgun = gi.cvar ("allow_shotgun", "1", 0);
-	supershotgun = gi.cvar ("allow_supershotgun", "1", 0);
-	machinegun = gi.cvar ("allow_machinegun", "1", 0);
-	chaingun = gi.cvar ("allow_chaingun", "1", 0);
-	grenadelauncher = gi.cvar ("allow_grenadelauncher", "1", 0);
-	rocketlauncher = gi.cvar ("allow_rocketlauncher", "1", 0);
-	hyperblaster = gi.cvar ("allow_hyperblaster", "1", 0);
-	railgun = gi.cvar ("allow_railgun", "1", 0);
-	bfg = gi.cvar ("allow_bfg", "1", 0);
-	grenades = gi.cvar ("allow_ammo_grenades", "1", 0);
-	powerscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
-	powershield = gi.cvar ("allow_item_powershield", "1", 0);
-	quad = gi.cvar ("allow_item_quad", "1", 0);
-	invul = gi.cvar ("allow_item_invul", "1", 0);
+	a_sg = gi.cvar ("allow_shotgun", "1", 0);
+	a_ssg = gi.cvar ("allow_supershotgun", "1", 0);
+	a_mg = gi.cvar ("allow_machinegun", "1", 0);
+	a_cg = gi.cvar ("allow_chaingun", "1", 0);
+	a_gl = gi.cvar ("allow_grenadelauncher", "1", 0);
+	a_rl = gi.cvar ("allow_rocketlauncher", "1", 0);
+	a_hb = gi.cvar ("allow_hyperblaster", "1", 0);
+	a_rg = gi.cvar ("allow_railgun", "1", 0);
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_g = gi.cvar ("allow_ammo_grenades", "1", 0);
+	a_pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
 
 	len = strlen (buf);
 
-	if (!(int)shotgun->value)
+	if (!(int)a_sg->value)
 		strcat (buf, " S");
-	if (!(int)supershotgun->value)
+	if (!(int)a_ssg->value)
 		strcat (buf, " SS");
-	if (!(int)machinegun->value)
+	if (!(int)a_mg->value)
 		strcat (buf, " MG");
-	if (!(int)chaingun->value)
+	if (!(int)a_cg->value)
 		strcat (buf, " CG");
-	if (!(int)grenadelauncher->value)
+	if (!(int)a_gl->value)
 		strcat (buf, " GL");
-	if (!(int)rocketlauncher->value)
+	if (!(int)a_rl->value)
 		strcat (buf, " RL");
-	if (!(int)hyperblaster->value)
+	if (!(int)a_hb->value)
 		strcat (buf, " HB");
-	if (!(int)railgun->value)
+	if (!(int)a_rg->value)
 		strcat (buf, " RG");
-	if (!(int)bfg->value)
+	if (!(int)a_bfg->value)
 		strcat (buf, " BFG");
-	if (!(int)grenades->value)
+	if (!(int)a_g->value)
 		strcat (buf, " G");
-	if (!(int)powerscreen->value)
+	if (!(int)a_pscreen->value)
 		strcat (buf, " P.Screen");
-	if (!(int)powershield->value)
+	if (!(int)a_pshield->value)
 		strcat (buf, " P.Shield");
-	if (!(int)quad->value)
+	if (!(int)a_Quad->value)
 		strcat (buf, " Quad");
-	if (!(int)invul->value)
+	if (!(int)a_invul->value)
 		strcat (buf, " Invul");
 
 	if (len == strlen (buf))
@@ -1786,89 +1793,89 @@ void loc_buildboxpoints (vec3_t p[8], vec3_t org, vec3_t mins, vec3_t maxs)
 // gamei386.so: 0004D984..0004DF7A
 qboolean OSP_disableItems (edict_t *ent)
 {
-	cvar_t	*shotgun;
-	cvar_t	*supershotgun;
-	cvar_t	*machinegun;
-	cvar_t	*chaingun;
-	cvar_t	*grenadelauncher;
-	cvar_t	*rocketlauncher;
-	cvar_t	*hyperblaster;
-	cvar_t	*railgun;
-	cvar_t	*bfg;
-	cvar_t	*grenades;
-	cvar_t	*cells;
-	cvar_t	*powerscreen;
-	cvar_t	*powershield;
-	cvar_t	*quad;
-	cvar_t	*invul;
-	cvar_t	*pack;
+	cvar_t	*a_sg;
+	cvar_t	*a_ssg;
+	cvar_t	*a_mg;
+	cvar_t	*a_cg;
+	cvar_t	*a_gl;
+	cvar_t	*a_rl;
+	cvar_t	*a_hb;
+	cvar_t	*a_rg;
+	cvar_t	*a_bfg;
+	cvar_t	*a_g;
+	cvar_t	*a_c;
+	cvar_t	*a_pscreen;
+	cvar_t	*a_pshield;
+	cvar_t	*a_Quad;
+	cvar_t	*a_invul;
+	cvar_t	*a_AP;
 
-	shotgun = gi.cvar ("allow_shotgun", "1", 0);
-	supershotgun = gi.cvar ("allow_supershotgun", "1", 0);
-	machinegun = gi.cvar ("allow_machinegun", "1", 0);
-	chaingun = gi.cvar ("allow_chaingun", "1", 0);
-	grenadelauncher = gi.cvar ("allow_grenadelauncher", "1", 0);
-	rocketlauncher = gi.cvar ("allow_rocketlauncher", "1", 0);
-	hyperblaster = gi.cvar ("allow_hyperblaster", "1", 0);
-	railgun = gi.cvar ("allow_railgun", "1", 0);
-	bfg = gi.cvar ("allow_bfg", "1", 0);
-	grenades = gi.cvar ("allow_ammo_grenades", "1", 0);
-	cells = gi.cvar ("allow_ammo_cells", "1", 0);
-	powerscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
-	powershield = gi.cvar ("allow_item_powershield", "1", 0);
-	quad = gi.cvar ("allow_item_quad", "1", 0);
-	invul = gi.cvar ("allow_item_invul", "1", 0);
-	pack = gi.cvar ("allow_item_pack", "1", 0);
+	a_sg = gi.cvar ("allow_shotgun", "1", 0);
+	a_ssg = gi.cvar ("allow_supershotgun", "1", 0);
+	a_mg = gi.cvar ("allow_machinegun", "1", 0);
+	a_cg = gi.cvar ("allow_chaingun", "1", 0);
+	a_gl = gi.cvar ("allow_grenadelauncher", "1", 0);
+	a_rl = gi.cvar ("allow_rocketlauncher", "1", 0);
+	a_hb = gi.cvar ("allow_hyperblaster", "1", 0);
+	a_rg = gi.cvar ("allow_railgun", "1", 0);
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_g = gi.cvar ("allow_ammo_grenades", "1", 0);
+	a_c = gi.cvar ("allow_ammo_cells", "1", 0);
+	a_pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
+	a_AP = gi.cvar ("allow_item_pack", "1", 0);
 
-	if (!strcmp (ent->classname, "weapon_shotgun") && shotgun->value == 0)
+	if (!strcmp (ent->classname, "weapon_shotgun") && a_sg->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "weapon_supershotgun") &&
-		!(int)supershotgun->value)
+		!(int)a_ssg->value)
 		return true;
-	if (!strcmp (ent->classname, "weapon_machinegun") && machinegun->value == 0)
+	if (!strcmp (ent->classname, "weapon_machinegun") && a_mg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "weapon_chaingun") && chaingun->value == 0)
+	if (!strcmp (ent->classname, "weapon_chaingun") && a_cg->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "weapon_grenadelauncher") &&
-		grenadelauncher->value == 0)
+		a_gl->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "weapon_rocketlauncher") &&
-		rocketlauncher->value == 0)
+		a_rl->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "weapon_hyperblaster") &&
-		hyperblaster->value == 0)
+		a_hb->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "weapon_railgun") && railgun->value == 0)
+	if (!strcmp (ent->classname, "weapon_railgun") && a_rg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "weapon_bfg") && bfg->value == 0)
+	if (!strcmp (ent->classname, "weapon_bfg") && a_bfg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_grenades") && grenades->value == 0)
+	if (!strcmp (ent->classname, "ammo_grenades") && a_g->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_shells") && shotgun->value == 0 &&
-		supershotgun->value == 0)
+	if (!strcmp (ent->classname, "ammo_shells") && a_sg->value == 0 &&
+		a_ssg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_bullets") && machinegun->value == 0 &&
-		chaingun->value == 0)
+	if (!strcmp (ent->classname, "ammo_bullets") && a_mg->value == 0 &&
+		a_cg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_rockets") && rocketlauncher->value == 0)
+	if (!strcmp (ent->classname, "ammo_rockets") && a_rl->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_slugs") && railgun->value == 0)
+	if (!strcmp (ent->classname, "ammo_slugs") && a_rg->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_grenades") && grenades->value == 0)
+	if (!strcmp (ent->classname, "ammo_grenades") && a_g->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "ammo_cells") && cells->value == 0)
+	if (!strcmp (ent->classname, "ammo_cells") && a_c->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "item_power_screen") &&
-		powerscreen->value == 0)
+		a_pscreen->value == 0)
 		return true;
 	if (!strcmp (ent->classname, "item_power_shield") &&
-		powershield->value == 0)
+		a_pshield->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "item_quad") && quad->value == 0)
+	if (!strcmp (ent->classname, "item_quad") && a_Quad->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "item_invulnerability") && invul->value == 0)
+	if (!strcmp (ent->classname, "item_invulnerability") && a_invul->value == 0)
 		return true;
-	if (!strcmp (ent->classname, "item_pack") && pack->value == 0)
+	if (!strcmp (ent->classname, "item_pack") && a_AP->value == 0)
 		return true;
 
 	return false;
@@ -1878,51 +1885,51 @@ qboolean OSP_disableItems (edict_t *ent)
 // gamei386.so: 0004DF7C..0004E187
 int OSP_checkItems (void)
 {
-	cvar_t		*bfg;
-	cvar_t		*pscreen;
-	cvar_t		*pshield;
-	cvar_t		*quad;
-	cvar_t		*invul;
-	int			bits;
+	cvar_t		*a_bfg;
+	cvar_t		*a_pscreen;
+	cvar_t		*a_pshield;
+	cvar_t		*a_Quad;
+	cvar_t		*a_invul;
+	int			items;
 
-	bits = 0;
-	bfg = gi.cvar ("allow_bfg", "1", 0);
-	pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
-	pshield = gi.cvar ("allow_item_powershield", "1", 0);
-	quad = gi.cvar ("allow_item_quad", "1", 0);
-	invul = gi.cvar ("allow_item_invul", "1", 0);
+	items = 0;
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
 
-	if ((int)bfg->value)
-		bits |= 8;
-	if ((int)pscreen->value)
-		bits |= 0x10;
-	if ((int)pshield->value)
-		bits |= 0x10;
-	if ((int)quad->value)
-		bits |= 1;
-	if ((int)invul->value)
-		bits |= 2;
+	if ((int)a_bfg->value)
+		items |= 8;
+	if ((int)a_pscreen->value)
+		items |= 0x10;
+	if ((int)a_pshield->value)
+		items |= 0x10;
+	if ((int)a_Quad->value)
+		items |= 1;
+	if ((int)a_invul->value)
+		items |= 2;
 
 	if (m_mode < 2)
 	{
 		if ((int)ffa_hurtself->value)
-			bits |= 0x40;
+			items |= 0x40;
 	}
 
 	if (m_mode > 1)
 	{
 		if ((int)team_hurtteam->value)
-			bits |= 0x80;
+			items |= 0x80;
 		if ((int)team_hurtself->value)
-			bits |= 0x40;
+			items |= 0x40;
 	}
 
 	if ((int)dmflags->value & DF_QUAD_DROP)
-		bits |= 4;
+		items |= 4;
 	if ((int)dmflags->value & DF_WEAPONS_STAY)
-		bits |= 0x20;
+		items |= 0x20;
 
-	return bits;
+	return items;
 }
 
 // Make the world agree with item_settings after a vote has changed it: spawn
@@ -1936,78 +1943,78 @@ int OSP_checkItems (void)
 void OSP_changeItems (void)
 {
 	char	buf[32];
-	cvar_t	*bfg;
-	cvar_t	*cells;
-	cvar_t	*powerscreen;
-	cvar_t	*powershield;
-	cvar_t	*quad;
-	cvar_t	*invul;
+	cvar_t	*a_bfg;
+	cvar_t	*a_c;
+	cvar_t	*a_pscreen;
+	cvar_t	*a_pshield;
+	cvar_t	*a_Quad;
+	cvar_t	*a_invul;
 	int		dmf;
 
-	bfg = gi.cvar ("allow_bfg", "1", 0);
-	cells = gi.cvar ("allow_ammo_cells", "1", 0);
-	powerscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
-	powershield = gi.cvar ("allow_item_powershield", "1", 0);
-	quad = gi.cvar ("allow_item_quad", "1", 0);
-	invul = gi.cvar ("allow_item_invul", "1", 0);
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_c = gi.cvar ("allow_ammo_cells", "1", 0);
+	a_pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
 
 	if (item_settings & 1)
 	{
-		if (!(int)quad->value)
+		if (!(int)a_Quad->value)
 			OSP_spawnItem ("item_quad");
 		gi.cvar_set ("allow_item_quad", "1");
 	}
 	else
 	{
-		if ((int)quad->value)
+		if ((int)a_Quad->value)
 			OSP_removeItem ("item_quad");
 		gi.cvar_set ("allow_item_quad", "0");
 	}
 
 	if (item_settings & 2)
 	{
-		if (!(int)invul->value)
+		if (!(int)a_invul->value)
 			OSP_spawnItem ("item_invulnerability");
 		gi.cvar_set ("allow_item_invul", "1");
 	}
 	else
 	{
-		if ((int)invul->value)
+		if ((int)a_invul->value)
 			OSP_removeItem ("item_invulnerability");
 		gi.cvar_set ("allow_item_invul", "0");
 	}
 
 	if (item_settings & 8)
 	{
-		if (!(int)bfg->value)
+		if (!(int)a_bfg->value)
 			OSP_spawnItem ("weapon_bfg");
-		if (!(int)cells->value)
+		if (!(int)a_c->value)
 			OSP_spawnItem ("ammo_cells");
 		gi.cvar_set ("allow_bfg", "1");
 	}
 	else
 	{
-		if ((int)bfg->value)
+		if ((int)a_bfg->value)
 			OSP_removeItem ("weapon_bfg");
 		gi.cvar_set ("allow_bfg", "0");
 	}
 
 	if (item_settings & 0x10)
 	{
-		if (!(int)powerscreen->value)
+		if (!(int)a_pscreen->value)
 			OSP_spawnItem ("item_power_screen");
-		if (!(int)powershield->value)
+		if (!(int)a_pshield->value)
 			OSP_spawnItem ("item_power_shield");
-		if (!(int)cells->value)
+		if (!(int)a_c->value)
 			OSP_spawnItem ("ammo_cells");
 		gi.cvar_set ("allow_item_powershield", "1");
 		gi.cvar_set ("allow_item_powerscreen", "1");
 	}
 	else
 	{
-		if ((int)powerscreen->value)
+		if ((int)a_pscreen->value)
 			OSP_removeItem ("item_power_screen");
-		if ((int)powershield->value)
+		if ((int)a_pshield->value)
 			OSP_removeItem ("item_power_shield");
 		gi.cvar_set ("allow_item_powershield", "0");
 		gi.cvar_set ("allow_item_powerscreen", "0");

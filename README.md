@@ -18,9 +18,10 @@ v2.75 binaries:
   functions the binary does not export. Nothing missing, nothing invented.
   Built and stripped the way the original was, the whole game library is
   byte-for-byte identical to the shipped file.
-- **Windows** (Visual C++ 6.0 SP3): all 1081 functions located, 1074 of
-  them (99%) byte-identical; the remaining seven differ only in the order
-  in which their local variables are laid out on the stack.
+- **Windows** (Visual C++ 6.0 SP3): all 1081 functions present, and every
+  one of them byte-identical machine code. Built with the original's
+  compiler, C library and build date, the whole game library is
+  byte-for-byte identical to the shipped file.
 
 Global variables, data tables, string literals and struct layouts match
 both binaries byte-for-byte as well.

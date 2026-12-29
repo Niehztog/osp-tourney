@@ -29,7 +29,9 @@
 #include <stdio.h>
 #include <time.h>
 #include <sys/timeb.h>
+#ifndef _WIN32		// VC6 has no such header; windows.h covers it there
 #include <netdb.h>
+#endif
 #include "global.h"
 #include "md5.h"
 #include "botlib.h"

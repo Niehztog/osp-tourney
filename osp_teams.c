@@ -1932,7 +1932,7 @@ void OSP_findTeamWinner (void)
 		winpct = 100;
 	else
 		winpct = teams[order[0]].osp_m0f8 * 100 /
-				 (teams[order[0]].osp_m0fc + teams[order[0]].osp_m0f8);
+				 (teams[order[0]].osp_m0f8 + teams[order[0]].osp_m0fc);
 
 	if (teams[order[1]].osp_m0f8 < 1)
 		loserpct = 0;
@@ -1941,7 +1941,7 @@ void OSP_findTeamWinner (void)
 		loserpct = 100;
 	else
 		loserpct = teams[order[1]].osp_m0f8 * 100 /
-				  (teams[order[1]].osp_m0fc + teams[order[1]].osp_m0f8);
+				  (teams[order[1]].osp_m0f8 + teams[order[1]].osp_m0fc);
 
 	if (teams[order[0]].osp_m0f8 > teams[order[1]].osp_m0f8)
 	{
@@ -2361,7 +2361,7 @@ void OSP_showTeamScores (edict_t *ent)
 				if (teams[tarr[sideno]].osp_m0f8 < 1)
 					eff = 0;
 				else if (teams[tarr[sideno]].osp_m0fc == 0 ||
-						 teams[tarr[sideno]].osp_m0f8 + teams[tarr[sideno]].osp_m0fc == 0)
+						 teams[tarr[sideno]].osp_m0fc + teams[tarr[sideno]].osp_m0f8 == 0)
 					eff = 100;
 				else
 					eff = teams[tarr[sideno]].osp_m0f8 * 100 /

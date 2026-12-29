@@ -137,115 +137,115 @@ void q2log_gameInit (int restart)
 // gamei386.so: 00070ABC..00071122
 void q2log_listDissedItems (char *line)
 {
-	char	work[2048];
-	int		length;
-	cvar_t	*allow_shotgun;
-	cvar_t	*allow_supershotgun;
-	cvar_t	*allow_machinegun;
-	cvar_t	*allow_chaingun;
-	cvar_t	*allow_grenadelauncher;
-	cvar_t	*allow_rocketlauncher;
-	cvar_t	*allow_hyperblaster;
-	cvar_t	*allow_railgun;
-	cvar_t	*allow_bfg;
-	cvar_t	*allow_ammo_grenades;
-	cvar_t	*allow_item_powerscreen;
-	cvar_t	*allow_item_powershield;
-	cvar_t	*allow_item_quad;
-	cvar_t	*allow_item_invul;
+	char	text[2048];
+	int		len;
+	cvar_t	*a_sg;
+	cvar_t	*a_ssg;
+	cvar_t	*a_mg;
+	cvar_t	*a_cg;
+	cvar_t	*a_gl;
+	cvar_t	*a_rl;
+	cvar_t	*a_hb;
+	cvar_t	*a_rg;
+	cvar_t	*a_bfg;
+	cvar_t	*a_g;
+	cvar_t	*a_pscreen;
+	cvar_t	*a_pshield;
+	cvar_t	*a_Quad;
+	cvar_t	*a_invul;
 
-	allow_shotgun = gi.cvar ("allow_shotgun", "1", 0);
-	allow_supershotgun = gi.cvar ("allow_supershotgun", "1", 0);
-	allow_machinegun = gi.cvar ("allow_machinegun", "1", 0);
-	allow_chaingun = gi.cvar ("allow_chaingun", "1", 0);
-	allow_grenadelauncher = gi.cvar ("allow_grenadelauncher", "1", 0);
-	allow_rocketlauncher = gi.cvar ("allow_rocketlauncher", "1", 0);
-	allow_hyperblaster = gi.cvar ("allow_hyperblaster", "1", 0);
-	allow_railgun = gi.cvar ("allow_railgun", "1", 0);
-	allow_bfg = gi.cvar ("allow_bfg", "1", 0);
-	allow_ammo_grenades = gi.cvar ("allow_ammo_grenades", "1", 0);
-	allow_item_powerscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
-	allow_item_powershield = gi.cvar ("allow_item_powershield", "1", 0);
-	allow_item_quad = gi.cvar ("allow_item_quad", "1", 0);
-	allow_item_invul = gi.cvar ("allow_item_invul", "1", 0);
+	a_sg = gi.cvar ("allow_shotgun", "1", 0);
+	a_ssg = gi.cvar ("allow_supershotgun", "1", 0);
+	a_mg = gi.cvar ("allow_machinegun", "1", 0);
+	a_cg = gi.cvar ("allow_chaingun", "1", 0);
+	a_gl = gi.cvar ("allow_grenadelauncher", "1", 0);
+	a_rl = gi.cvar ("allow_rocketlauncher", "1", 0);
+	a_hb = gi.cvar ("allow_hyperblaster", "1", 0);
+	a_rg = gi.cvar ("allow_railgun", "1", 0);
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_g = gi.cvar ("allow_ammo_grenades", "1", 0);
+	a_pscreen = gi.cvar ("allow_item_powerscreen", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
 
-	length = strlen (line);
+	len = strlen (line);
 
-	if (!(int)allow_shotgun->value)
+	if (!(int)a_sg->value)
 	{
-		sprintf (work, "\tShotgun");
-		strcat (line, work);
+		sprintf (text, "\tShotgun");
+		strcat (line, text);
 	}
-	if (!(int)allow_supershotgun->value)
+	if (!(int)a_ssg->value)
 	{
-		sprintf (work, "\tSuper Shotgun");
-		strcat (line, work);
+		sprintf (text, "\tSuper Shotgun");
+		strcat (line, text);
 	}
-	if (!(int)allow_machinegun->value)
+	if (!(int)a_mg->value)
 	{
-		sprintf (work, "\tMachinegun");
-		strcat (line, work);
+		sprintf (text, "\tMachinegun");
+		strcat (line, text);
 	}
-	if (!(int)allow_chaingun->value)
+	if (!(int)a_cg->value)
 	{
-		sprintf (work, "\tChaingun");
-		strcat (line, work);
+		sprintf (text, "\tChaingun");
+		strcat (line, text);
 	}
-	if (!(int)allow_grenadelauncher->value)
+	if (!(int)a_gl->value)
 	{
-		sprintf (work, "\tGrenade Launcher");
-		strcat (line, work);
+		sprintf (text, "\tGrenade Launcher");
+		strcat (line, text);
 	}
-	if (!(int)allow_rocketlauncher->value)
+	if (!(int)a_rl->value)
 	{
-		sprintf (work, "\tRocket Launcher");
-		strcat (line, work);
+		sprintf (text, "\tRocket Launcher");
+		strcat (line, text);
 	}
-	if (!(int)allow_hyperblaster->value)
+	if (!(int)a_hb->value)
 	{
-		sprintf (work, "\tHyperBlaster");
-		strcat (line, work);
+		sprintf (text, "\tHyperBlaster");
+		strcat (line, text);
 	}
-	if (!(int)allow_railgun->value)
+	if (!(int)a_rg->value)
 	{
-		sprintf (work, "\tRailgun");
-		strcat (line, work);
+		sprintf (text, "\tRailgun");
+		strcat (line, text);
 	}
-	if (!(int)allow_bfg->value)
+	if (!(int)a_bfg->value)
 	{
-		sprintf (work, "\tBFG10K");
-		strcat (line, work);
+		sprintf (text, "\tBFG10K");
+		strcat (line, text);
 	}
-	if (!(int)allow_ammo_grenades->value)
+	if (!(int)a_g->value)
 	{
-		sprintf (work, "\tGrenades");
-		strcat (line, work);
+		sprintf (text, "\tGrenades");
+		strcat (line, text);
 	}
-	if (!(int)allow_item_powerscreen->value)
+	if (!(int)a_pscreen->value)
 	{
-		sprintf (work, "\tPower Screen");
-		strcat (line, work);
+		sprintf (text, "\tPower Screen");
+		strcat (line, text);
 	}
-	if (!(int)allow_item_powershield->value)
+	if (!(int)a_pshield->value)
 	{
-		sprintf (work, "\tPower Shield");
-		strcat (line, work);
+		sprintf (text, "\tPower Shield");
+		strcat (line, text);
 	}
-	if (!(int)allow_item_quad->value)
+	if (!(int)a_Quad->value)
 	{
-		sprintf (work, "\tQuad");
-		strcat (line, work);
+		sprintf (text, "\tQuad");
+		strcat (line, text);
 	}
-	if (!(int)allow_item_invul->value)
+	if (!(int)a_invul->value)
 	{
-		sprintf (work, "\tInvulnerability");
-		strcat (line, work);
+		sprintf (text, "\tInvulnerability");
+		strcat (line, text);
 	}
 
-	if (length == strlen (line))
+	if (len == strlen (line))
 	{
-		sprintf (work, "\tNONE");
-		strcat (line, work);
+		sprintf (text, "\tNONE");
+		strcat (line, text);
 	}
 }
 

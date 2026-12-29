@@ -17,27 +17,30 @@ int	next_map;
 // Picks the next level and returns a freshly spawned target_changelevel for it,
 // or NULL when map_queue is off / there is nothing to pick. EndDMLevel is the
 // caller.
+//
+// The locals' names are <INVENTED>, and chosen so that VC6, which orders a frame
+// by a hash of the names, gives this function the frame real has.
 // gamex86.dll: 10062530..10062C05
 // gamei386.so: 0006D688..0006DE2E
 edict_t *NextMap (void)
 {
-	struct timeb	tb;
+	struct timeb	seed;
 	edict_t			*ent = NULL;
-	int				players = 0;
-	int				found = 0;
-	int				pass = 0;
-	cvar_t			*map_queue = gi.cvar ("map_queue", "1", 0);
-	cvar_t			*map_random = gi.cvar ("map_random", "1", 0);
-	cvar_t			*map_once = gi.cvar ("map_once", "1", 0);
+	int				total = 0;
+	int				havemap = 0;
+	int				passnum = 0;
+	cvar_t			*use_mapqueue = gi.cvar ("map_queue", "1", 0);
+	cvar_t			*random_map = gi.cvar ("map_random", "1", 0);
+	cvar_t			*play_once = gi.cvar ("map_once", "1", 0);
 	cvar_t			*map_debug = gi.cvar ("map_debug", "0", 0);
-	cvar_t			*map_nocount = gi.cvar ("map_nocount", "0", 0);
-	int				i;
+	cvar_t			*ignore_limits = gi.cvar ("map_nocount", "0", 0);
+	int				k;
 	int				n;
 	edict_t			*cl_ent;
 
-	ftime (&tb);
+	ftime (&seed);
 
-	if (!(int)map_queue->value)
+	if (!(int)use_mapqueue->value)
 		return NULL;
 
 	if (!map)
@@ -46,50 +49,50 @@ edict_t *NextMap (void)
 	if (map_size && !selected_map)
 	{
 		// where are we now?
-		for (i = 0; i < map_size; i++)
+		for (k = 0; k < map_size; k++)
 		{
-			if (!strcmp (level.mapname, map[i].name))
+			if (!strcmp (level.mapname, map[k].name))
 			{
-				cur_map = i;
-				map[i].used = 1;
+				cur_map = k;
+				map[k].used = 1;
 				break;
 			}
 		}
 
-		if (!map_once || !(int)map_once->value)
-			for (i = 0; i < map_size; i++)
-				map[i].used = 0;
+		if (!play_once || !(int)play_once->value)
+			for (k = 0; k < map_size; k++)
+				map[k].used = 0;
 
 		do
 		{
-			if (map_random && (int)map_random->value)
+			if (random_map && (int)random_map->value)
 			{
-				// The seed differs by platform: real's gamex86.dll reads the
+				// What feeds srand differs by platform: real's gamex86.dll reads the
 				// milliseconds, real's gamei386.so the whole seconds.
 #ifdef _WIN32
-				srand (tb.millitm);
+				srand (seed.millitm);
 #else
-				srand (tb.time);
+				srand (seed.time);
 #endif
 				cur_map = rand () % map_size;
 				if (map_debug && (int)map_debug->value)
 					gi.dprintf ("Random Map %d %s\n", cur_map, map[cur_map].name);
 			}
 
-			if (!(map_once && (int)map_once->value) &&
-				!(map_random && (int)map_random->value))
+			if (!(play_once && (int)play_once->value) &&
+				!(random_map && (int)random_map->value))
 				n = (cur_map + 1) % map_size;
 			else
 				n = cur_map;
 
-			players = 0;
-			for (i = 1; i <= game.maxclients; i++)
+			total = 0;
+			for (k = 1; k <= game.maxclients; k++)
 			{
-				cl_ent = g_edicts + i;
+				cl_ent = g_edicts + k;
 				if (cl_ent->inuse && cl_ent->client &&
 					cl_ent->client->pers.connected &&
 					!(cl_ent->flags & FL_OSP_BOT))
-					players++;
+					total++;
 			}
 
 			// walk forward from n, wrapping, until we are back where we started
@@ -97,14 +100,14 @@ edict_t *NextMap (void)
 			{
 				if (!map[n].used)
 				{
-					if ((map[n].minplayers <= players && map[n].maxplayers >= players) ||
+					if ((map[n].minplayers <= total && map[n].maxplayers >= total) ||
 						map[n].minplayers == 0 ||
-						(players == 0 && map[n].minplayers == 1) ||
-						(int)map_nocount->value)
+						(total == 0 && map[n].minplayers == 1) ||
+						(int)ignore_limits->value)
 					{
 						cur_map = n;
 						n = -1;
-						found = 1;
+						havemap = 1;
 						if (map_debug && (int)map_debug->value)
 							gi.dprintf ("Map Found %s [fVisited = %d]\n",
 										map[cur_map].name, map[cur_map].used);
@@ -124,44 +127,44 @@ edict_t *NextMap (void)
 				if (map_debug && (int)map_debug->value)
 					gi.dprintf ("Map could not be found\n");
 
-				if (map_once && (int)map_once->value > 0)
+				if (play_once && (int)play_once->value > 0)
 				{
 					if (map_debug && (int)map_debug->value)
 						gi.dprintf ("Clearing Visited flags\n");
-					for (i = 0; i < map_size; i++)
-						map[i].used = 0;
+					for (k = 0; k < map_size; k++)
+						map[k].used = 0;
 				}
 
 				// if/else, not a ternary, and the sign fix is written out rather
 				// than calling abs().
-				if (map_random && (int)map_random->value)
+				if (random_map && (int)random_map->value)
 					n = rand () % map_size;
 				else
 					n = 0;
 				if (n < 0)
 					n = 0 - n;
 
-				for (i = 0; i < map_size; i++, n++)
+				for (k = 0; k < map_size; k++, n++)
 				{
 					if (n >= map_size)
 						n = 0;
-					if ((map[n].minplayers <= players && map[n].maxplayers >= players) ||
+					if ((map[n].minplayers <= total && map[n].maxplayers >= total) ||
 						map[n].minplayers == 0 ||
-						(players == 0 && map[n].minplayers == 1) ||
-						(int)map_nocount->value)
+						(total == 0 && map[n].minplayers == 1) ||
+						(int)ignore_limits->value)
 					{
 						cur_map = n;
 						break;
 					}
 				}
-				found = 1;
+				havemap = 1;
 			}
-			pass++;
-		} while (!found && pass < 2);
+			passnum++;
+		} while (!havemap && passnum < 2);
 	}
 	else if (map_size && selected_map)
 	{
-		found = 1;
+		havemap = 1;
 		selected_map = 0;
 		cur_map = next_map;
 		gi.bprintf (PRINT_HIGH, "Next map: %s\n", map[cur_map].name);
@@ -169,9 +172,9 @@ edict_t *NextMap (void)
 	else
 		cur_map = 0;
 
-	if (found && !ent)
+	if (havemap && !ent)
 	{
-		if (map_once && (int)map_once->value > 0)
+		if (play_once && (int)play_once->value > 0)
 			map[cur_map].used = 1;
 
 		ent = G_Spawn ();
@@ -185,7 +188,7 @@ edict_t *NextMap (void)
 				gi.dprintf (map[cur_map].name);
 				gi.dprintf (" [min = %d,max = %d, players = %d]\n",
 							map[cur_map].minplayers, map[cur_map].maxplayers,
-							players);
+							total);
 			}
 		}
 	}

@@ -1740,201 +1740,201 @@ void OSP_voteinfo (edict_t *ent, qboolean broadcast)
 void OSP_listItems (char *out)
 {
 	char	buf[256];
-	int		any;
-	cvar_t	*bfg;
-	cvar_t	*cells;
-	cvar_t	*powershield;
-	cvar_t	*quad;
-	cvar_t	*invul;
-	cvar_t	*teamhurtself;
-	cvar_t	*ffahurtself;
-	cvar_t	*teamhurtteam;
-	int		want;
+	int		found;
+	cvar_t	*a_bfg;
+	cvar_t	*a_c;
+	cvar_t	*a_pshield;
+	cvar_t	*a_Quad;
+	cvar_t	*a_invul;
+	cvar_t	*team_hself;
+	cvar_t	*ffa_hself;
+	cvar_t	*teamff;
+	int		mask;
 	int		dmf;
 
-	any = 0;
+	found = 0;
 
-	bfg = gi.cvar ("allow_bfg", "1", 0);
-	cells = gi.cvar ("allow_ammo_cells", "1", 0);
-	powershield = gi.cvar ("allow_item_powershield", "1", 0);
-	quad = gi.cvar ("allow_item_quad", "1", 0);
-	invul = gi.cvar ("allow_item_invul", "1", 0);
-	teamhurtself = gi.cvar ("team_hurtself", "1", 0);
-	ffahurtself = gi.cvar ("ffa_hurtself", "1", 0);
-	teamhurtteam = gi.cvar ("team_hurtteam", "1", 0);
+	a_bfg = gi.cvar ("allow_bfg", "1", 0);
+	a_c = gi.cvar ("allow_ammo_cells", "1", 0);
+	a_pshield = gi.cvar ("allow_item_powershield", "1", 0);
+	a_Quad = gi.cvar ("allow_item_quad", "1", 0);
+	a_invul = gi.cvar ("allow_item_invul", "1", 0);
+	team_hself = gi.cvar ("team_hurtself", "1", 0);
+	ffa_hself = gi.cvar ("ffa_hurtself", "1", 0);
+	teamff = gi.cvar ("team_hurtteam", "1", 0);
 
 	buf[0] = 0;
-	want = atoi (vote_value);
+	mask = atoi (vote_value);
 
-	if (want & 1)
+	if (mask & 1)
 	{
-		if (!(int)quad->value)
+		if (!(int)a_Quad->value)
 		{
 			strcat (buf, " quad ON");
-			any = 1;
+			found = 1;
 		}
 	}
-	else if ((int)quad->value)
+	else if ((int)a_Quad->value)
 	{
 		strcat (buf, " quad OFF");
-		any = 1;
+		found = 1;
 	}
 
-	if (want & 2)
+	if (mask & 2)
 	{
-		if (!(int)invul->value)
+		if (!(int)a_invul->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " invul ON");
-			any = 1;
+			found = 1;
 		}
 	}
-	else if ((int)invul->value)
+	else if ((int)a_invul->value)
 	{
-		if (any)
+		if (found)
 			strcat (buf, ",");
 		strcat (buf, " invul OFF");
-		any = 1;
+		found = 1;
 	}
 
-	if (want & 8)
+	if (mask & 8)
 	{
-		if (!(int)bfg->value)
+		if (!(int)a_bfg->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " bfg ON");
-			any = 1;
+			found = 1;
 		}
 	}
-	else if ((int)bfg->value)
+	else if ((int)a_bfg->value)
 	{
-		if (any)
+		if (found)
 			strcat (buf, ",");
 		strcat (buf, " bfg OFF");
-		any = 1;
+		found = 1;
 	}
 
-	if (want & 0x10)
+	if (mask & 0x10)
 	{
-		if (!(int)powershield->value)
+		if (!(int)a_pshield->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " power armor ON");
-			any = 1;
+			found = 1;
 		}
 	}
-	else if ((int)powershield->value)
+	else if ((int)a_pshield->value)
 	{
-		if (any)
+		if (found)
 			strcat (buf, ",");
 		strcat (buf, " power armor OFF");
-		any = 1;
+		found = 1;
 	}
 
 	if (m_mode > 1)
 	{
-		if (want & 0x40)
+		if (mask & 0x40)
 		{
-			if (!(int)teamhurtself->value)
+			if (!(int)team_hself->value)
 			{
-				if (any)
+				if (found)
 					strcat (buf, ",");
 				strcat (buf, " self damage ON");
-				any = 1;
+				found = 1;
 			}
 		}
-		else if ((int)teamhurtself->value)
+		else if ((int)team_hself->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " self damage OFF");
-			any = 1;
+			found = 1;
 		}
 
 	}
 	else
 	{
-		if (want & 0x40)
+		if (mask & 0x40)
 		{
-			if (!(int)ffahurtself->value)
+			if (!(int)ffa_hself->value)
 			{
-				if (any)
+				if (found)
 					strcat (buf, ",");
 				strcat (buf, " self damage ON");
-				any = 1;
+				found = 1;
 			}
 		}
-		else if ((int)ffahurtself->value)
+		else if ((int)ffa_hself->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " self damage OFF");
-			any = 1;
+			found = 1;
 		}
 
 	}
 
 	if (m_mode == 2)
 	{
-		if (want & 0x80)
+		if (mask & 0x80)
 		{
-			if (!(int)teamhurtself->value)
+			if (!(int)team_hself->value)
 			{
-				if (any)
+				if (found)
 					strcat (buf, ",");
 				strcat (buf, " team damage ON");
-				any = 1;
+				found = 1;
 			}
 		}
-		else if ((int)teamhurtself->value)
+		else if ((int)team_hself->value)
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " team damage OFF");
-			any = 1;
+			found = 1;
 		}
 
 	}
 
 	dmf = (int)dmflags->value;
 
-	if (want & 4)
+	if (mask & 4)
 	{
 		if (!(dmf & DF_QUAD_DROP))
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " quad drop ON");
-			any = 1;
+			found = 1;
 		}
 	}
 	else if (dmf & DF_QUAD_DROP)
 	{
-		if (any)
+		if (found)
 			strcat (buf, ",");
 		strcat (buf, " quad drop OFF");
-		any = 1;
+		found = 1;
 	}
 
-	if (want & 0x20)
+	if (mask & 0x20)
 	{
 		if (!(dmf & DF_WEAPONS_STAY))
 		{
-			if (any)
+			if (found)
 				strcat (buf, ",");
 			strcat (buf, " weapons STAY");
-			any = 1;
+			found = 1;
 		}
 	}
 	else if (dmf & DF_WEAPONS_STAY)
 	{
-		if (any)
+		if (found)
 			strcat (buf, ",");
 		strcat (buf, " weapons DONT STAY");
-		any = 1;
+		found = 1;
 	}
 
 	strcpy (out, buf);
