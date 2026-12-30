@@ -110,7 +110,7 @@ set timelimit 10
 //
 // referee_password:
 //	The password required from clients who are attempting to connect as
-//	referees (default = NULL).
+//	referees (default = NULL).  Without one, or with "none", nobody can.
 //
 // ffa_hurtself:
 //	  0 = Players cannot hurt themselves in Regular/Qualifier DM modes.
@@ -425,6 +425,7 @@ set sl_log_logbots 1
 //	      the match can still come back if client_recover is set, but not
 //	      after being kicked by a vote, a referee or the mod itself.  (The
 //	      server's own "kick" looks like a lost connection to the mod.)
+//	      Referees can connect at any time if referee_enable is set.
 //	  1 = tardy clients can connect but observe only.
 //	* 2 = tardy clients can connect but may only enter a match if they are
 //	      "invited" or a team is unlocked (i.e. teams are auto-locked at the

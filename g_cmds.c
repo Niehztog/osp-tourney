@@ -999,6 +999,16 @@ void ClientCommand(edict_t *ent)
         return;
 
     cmdstr = gi.argv(0);
+
+    // Too late for the match, and here only to say whether they are a referee.
+    if (ent->client->resp.osp_answer_framenum) {
+        if (!Q_stricmp(cmdstr, "_is_referee")) {
+            OSP_isreferee_cmd(ent);
+            OSP_turnAway(ent);
+        }
+        return;
+    }
+
     if (!Q_stricmp(cmdstr, "say")) {
         Cmd_Say_f(ent, false, false);
         return;

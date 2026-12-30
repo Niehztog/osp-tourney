@@ -1451,26 +1451,15 @@ static void ClientBeginDeathmatch(edict_t *ent)
     if (sync_stat == 4 && !(int)match_latejoin->value &&
         !ent->client->resp.osp_r210 &&
         !ent->osp_e39c && !(ent->flags & FL_OSP_NOCMD)) {
-        int     mins;
-        int     secs;
-
-        mins = (int)(timelimit->value + overtime_timer -
-                     (level.framenum - sync_frame) / 600) - 1;
-        secs = (int)((overtime_timer + timelimit->value) * 60 -
-                     (level.framenum - sync_frame) / 10) - mins * 60 - 1;
-        if (secs == 60) {
-            secs = 0;
-            mins++;
-        } else if (mins < 0) {
-            secs = 0;
-            mins = 0;
+        // Nor is a referee.  Their client has been asked above whether they are
+        // one, and v2.75 disconnected them before it could answer.  Everybody
+        // else goes once it has.
+        if (!OSP_takesReferees()) {
+            OSP_turnAway(ent);
+            return;
         }
-        gi.cprintf(ent, PRINT_HIGH,
-                   "Match already started.\nTime left in match: %d:%.2d\n", mins, secs);
-        gi.WriteByte(svc_disconnect);
-        gi.unicast(ent, true);
-        ClientDisconnect(ent);
-        return;
+        ent->client->resp.osp_answer_framenum =
+            level.framenum + 10 * BASE_FRAMERATE;
     }
 
     OSP_setShowParams();
@@ -2718,6 +2707,13 @@ void ClientBeginServerFrame(edict_t *ent)
 
     if (level.intermission_framenum)
         return;
+
+    // Their client never said whether they are a referee.
+    if (ent->client->resp.osp_answer_framenum &&
+        ent->client->resp.osp_answer_framenum < level.framenum) {
+        OSP_turnAway(ent);
+        return;
+    }
 
     if (ent->client->osp_t040)
         return;

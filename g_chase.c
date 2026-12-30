@@ -38,6 +38,8 @@ void OSP_ChaseCam(edict_t *ent)
     // Already chasing -> this is the "rejoin the game" half, the same sequence
     // CameraCmd runs when it leaves camera mode.
     if (clp->chase_target) {
+        if (OSP_refuseReferee(ent))
+            return;
         if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
             return;
         if (OSP_refuseLatecomer(ent))
@@ -220,6 +222,8 @@ void OSP_startObserve(edict_t *ent)
     }
 
     if (cl->resp.entered == 2) {
+        if (OSP_refuseReferee(ent))
+            return;
         if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
             return;
         if (OSP_refuseLatecomer(ent))

@@ -764,8 +764,7 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
         return;
     }
 
-    if (ent->osp_e39c == 1) {
-        gi.cprintf(ent, PRINT_HIGH, "Sorry, referees cannot enter the game!\n");
+    if (OSP_refuseReferee(ent)) {
         PMenu_Close(ent);
         return;
     }
@@ -982,6 +981,9 @@ void OSP_returnMainDM_menu(edict_t *ent, pmenu_t *p)
 void OSP_dmReturn_menu(edict_t *ent, pmenu_t *p)
 {
     if (ent->client->resp.entered != ENTERED_ENTERED) {
+        if (OSP_refuseReferee(ent))
+            return;
+
         if (sync_stat == 4 && (int)match_latejoin->value <= 1) {
             gi.cprintf(ent, PRINT_HIGH,
                        "Sorry, you cannot enter a match in progress\n");

@@ -480,6 +480,17 @@ void OSP_oldAccuracyInfo(edict_t *ent, int cid)
     gi.cprintf(ent, PRINT_HIGH, "\n");
 }
 
+// Somebody who connected as a referee never plays; they have to reconnect with
+// ref_status 0 for that.  Returns true, and says so, if they want to all the same.
+bool OSP_refuseReferee(edict_t *ent)
+{
+    if (ent->osp_e39c != 1)
+        return false;
+
+    gi.cprintf(ent, PRINT_HIGH, "Sorry, referees cannot enter the game!\n");
+    return true;
+}
+
 // With match_latejoin 0 or 1 nobody enters a match that has begun.  Returns true,
 // and says so, to somebody who is watching and wants to.  Whoever has played in
 // this match may come back to it, a captain may invite others, and bots come and go
@@ -503,6 +514,9 @@ bool OSP_refuseLatecomer(edict_t *ent)
 // gamei386.so: 0005693C..00056A99
 void OSP_ffajoin_cmd(edict_t *ent)
 {
+    if (OSP_refuseReferee(ent))
+        return;
+
     if (sync_stat == 4 && (int)match_latejoin->value <= 1) {
         gi.cprintf(ent, PRINT_HIGH,
                    "Sorry, you cannot enter a match in progress\n");
@@ -1171,6 +1185,33 @@ void OSP_throwOut(edict_t *ent)
     gi.WriteByte(svc_disconnect);
     gi.unicast(ent, true);
     ClientDisconnect(ent);
+}
+
+// Sends away somebody who came after the match had begun, which match_latejoin 0
+// does not allow, unless that match is over by now or they are a referee.
+void OSP_turnAway(edict_t *ent)
+{
+    int     mins;
+    int     secs;
+
+    ent->client->resp.osp_answer_framenum = 0;
+    if (sync_stat != 4 || (int)match_latejoin->value || ent->osp_e39c)
+        return;
+
+    mins = (int)(timelimit->value + overtime_timer -
+                 (level.framenum - sync_frame) / 600) - 1;
+    secs = (int)((overtime_timer + timelimit->value) * 60 -
+                 (level.framenum - sync_frame) / 10) - mins * 60 - 1;
+    if (secs == 60) {
+        secs = 0;
+        mins++;
+    } else if (mins < 0) {
+        secs = 0;
+        mins = 0;
+    }
+    gi.cprintf(ent, PRINT_HIGH,
+               "Match already started.\nTime left in match: %d:%.2d\n", mins, secs);
+    OSP_throwOut(ent);
 }
 
 // Carry out a passed "kick" vote.  A referee cannot be kicked this way -- that
@@ -1931,12 +1972,18 @@ void OSP_muzzle_cmd(edict_t *ent)
     }
 }
 
+// Whether anybody can connect as a referee, which takes a password.
+bool OSP_takesReferees(void)
+{
+    return (int)referee_enable->value && referee_password->string[0] &&
+           strcmp(referee_password->string, "none");
+}
+
 // gamex86.dll: 10021FE7..10022150
 // gamei386.so: 0005A5A4..0005A774
 void OSP_isreferee_cmd(edict_t *ent)
 {
-    if (!(int)referee_enable->value || !referee_password->string[0] ||
-        !strcmp(referee_password->string, "none")) {
+    if (!OSP_takesReferees()) {
         if (gi.argc() == 3)
             gi.cprintf(ent, PRINT_HIGH, "Referee status disabled.\n");
         ent->osp_e39c = 0;
@@ -1964,8 +2011,14 @@ void OSP_isreferee_cmd(edict_t *ent)
 
     gi.bprintf(PRINT_HIGH, "** Referee %s joined the match!\n",
                ent->client->pers.greenname);
-    ent->osp_e39c = 1;
+    // Whoever is playing already, because they dropped out of this match and are back
+    // in their place, plays on, like a player who types `referee <password>`.
+    ent->osp_e39c = ent->client->resp.entered == ENTERED_ENTERED ? 2 : 1;
     ent->client->resp.osp_r02c = 1;
+
+    // They were put in line when they arrived, and would hold up everybody behind them.
+    if (m_mode == 3 && ent->osp_e39c == 1)
+        OSP_1v1Remove(ent, 1);
 }
 
 // "referee <password>".  Either referee_password or the server's own

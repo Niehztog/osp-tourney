@@ -478,7 +478,8 @@ void OSP_1v1Add(edict_t *ent)
 {
     int         i;
 
-    if (m_mode != 3 || p_order[25] >= 25 || !(int)team_nextuptime->value)
+    if (m_mode != 3 || p_order[25] >= 25 || !(int)team_nextuptime->value ||
+        ent->osp_e39c == 1)     // a referee never plays
         return;
 
     i = p_order[25]++;
@@ -1087,6 +1088,10 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
     int         invited;
 
     invited = ent->client->resp.osp_r078;
+
+    // `team` alone only asks which one they are on.
+    if (gi.argc() > 1 && OSP_refuseReferee(ent))
+        return;
 
     if (m_mode == 3 && ent->client->resp.entered != ENTERED_ENTERED) {
         if (!OSP_1v1AllowJoin(ent))

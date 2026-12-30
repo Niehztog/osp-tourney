@@ -366,6 +366,25 @@ here, and so is everything the audit it asked for turned up afterwards.
   `OSP_refuseLatecomer` now. A player who has left this match to watch
   (`resp.osp_left_framenum`) can still come back to it, and so can somebody who is
   invited or has the joincode.
+* With `match_latejoin 0`, a referee who connected during a match (`ref_status 1`)
+  was disconnected as a latecomer before their client could give the password. If
+  the server has one, `ClientBeginDeathmatch` waits for that answer now, for ten
+  seconds at most (`resp.osp_answer_framenum`). Until then the client can only
+  watch, and `OSP_turnAway` sends away whoever is no referee.
+* With `referee_enable 1` and no `referee_password`, the first client to connect in
+  a match mode crashed the server: the setting had no default, and
+  `OSP_isreferee_cmd` read it through a null pointer. On Yamagi Quake II, whose
+  `gi.cvar` returns nothing at all without a default, it crashed with a password
+  too.
+* Somebody who connects as a referee (`ref_status 1`) never plays, says
+  `commands.txt`, but only the two rows "Join <team>" and "Enter the Game" of the
+  menus went by that. They got in with `observe`, `join` or `team <name>`, by typing
+  `chasecam` or `autocam` a second time, or with the menu rows that leave those
+  modes, and in match FFA with the fire button after a map change. All of them ask
+  `OSP_refuseReferee` now. In 1v1 a referee does not stand in line any more, where
+  whoever was behind them had to wait for a duel until their time to join was up.
+  A player who drops out of a running match and comes back with `ref_status 1`
+  still plays on, and counts as one who typed `referee <password>`.
 * Somebody who declined the invitation to a locked team could still get onto it, in the
   same ways as somebody whom `kickplayer` had taken off. To `OSP_readdTeamMember` the
   team that invites is the one they have been on, and it stayed that after they had said

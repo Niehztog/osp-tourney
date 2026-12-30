@@ -305,7 +305,8 @@ before connecting.  If successful, the client will have all referee commands
 available (in addition to regualr client commands).  However, the referee is
 NEVER allowed to enter the match (i.e. play and kill people) at any point in
 time.  If the referee wants to play, he/she must reconnect with ref_status
-set to 0.
+set to 0.  (A player who dropped out of a running match, and comes back to it
+with ref_status set to 1, does play on, with referee status as below.)
 
 Note that this status is a bit different than when clients enable referee
 status while playing.  The above-described format was designed primarily

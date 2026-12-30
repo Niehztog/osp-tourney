@@ -75,7 +75,8 @@ otherwise addressed on this branch:
   `OSP_defaultteam_cmd`, `OSP_startDemos`, `OSP_teamskin_cmd`, `bl_spawn.c`
   bot-name, path-buffer and `read_player_entry` sites).
 - Format-string sinks pass an explicit `"%s"` (`g_main.c`, `osp_maps.c`).
-- Referee password checks use a full `strcmp`, not a prefix compare.
+- Referee password checks use a full `strcmp`, not a prefix compare. A server with
+  `referee_enable 1` and no `referee_password` crashed when somebody connected.
 - Bot-count votes reject negative counts.
 - `OSP_playerAllow` matches addresses with the boundary-aware `OSP_addrMatch`
   (no `1.2.3.4` → `1.2.3.40` over-ban) and scans every client slot.

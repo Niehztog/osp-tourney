@@ -391,7 +391,7 @@ void OSP_gameInit(void)
     qualifier_numspots = gi.cvar("qualifier_numspots", "0", 0);
 
     referee_enable = gi.cvar("referee_enable", "0", 0);
-    referee_password = gi.cvar("referee_password", NULL, 0);
+    referee_password = gi.cvar("referee_password", "", 0);
 
     runes_enable = gi.cvar("runes_enable", "0", 0);
     runes_min = gi.cvar("runes_min", "3", 0);

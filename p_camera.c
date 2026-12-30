@@ -55,6 +55,8 @@ bool CameraCmd(edict_t *ent, bool force)
 
     if (gi.argc() == 1 || !Q_stricmp(gi.argv(1), "on") || !force) {
         if (ent->client->osp_t040) {
+            if (OSP_refuseReferee(ent))
+                return false;
             if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
                 return false;
             if (OSP_refuseLatecomer(ent))

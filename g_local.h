@@ -1590,6 +1590,7 @@ void     OSP_accuracy_cmd(edict_t *ent);
 void     OSP_accuracyInfo(edict_t *ent, char *name, int cid);
 void     OSP_oldaccuracy_cmd(edict_t *ent);
 void     OSP_oldAccuracyInfo(edict_t *ent, int cid);
+bool     OSP_refuseReferee(edict_t *ent);
 bool     OSP_refuseLatecomer(edict_t *ent);
 void     OSP_ffajoin_cmd(edict_t *ent);
 void     OSP_vote_cmd(edict_t *ent, int a, int b, char *what, char *value);
@@ -1603,6 +1604,7 @@ void     OSP_toggle_vote(void);
 void     OSP_bfg_vote(void);
 void     OSP_quad_vote(void);
 void     OSP_throwOut(edict_t *ent);
+void     OSP_turnAway(edict_t *ent);
 void     OSP_kick_vote(void);
 void     OSP_specbot_vote(void);
 void     OSP_addbots_vote(void);
@@ -1614,6 +1616,7 @@ void     OSP_listItems(char *out);
 void     OSP_playertime_cmd(edict_t *ent);
 void     OSP_oldscores_cmd(edict_t *ent);
 void     OSP_muzzle_cmd(edict_t *ent);
+bool     OSP_takesReferees(void);
 void     OSP_isreferee_cmd(edict_t *ent);
 void     OSP_referee_cmd(edict_t *ent);
 void     OSP_rhelp_cmd(edict_t *ent);
@@ -1839,6 +1842,8 @@ typedef struct {
     bool      osp_invited;          // osp_r030 and osp_r2cc are the invitation's, and
     int       osp_before_r030;      // these are what they were, see OSP_dropInvitation
     int       osp_before_r2cc;
+    int       osp_answer_framenum;  // too late, unless they say by then that
+                                    // they are a referee
 } client_respawn_t;
 
 // this structure is cleared on each PutClientInServer(),
