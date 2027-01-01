@@ -959,6 +959,56 @@ bsp_trace_t BotLibImport_Trace(vec3_t start, vec3_t mins, vec3_t maxs, vec3_t en
 //
 //==========================================================================
 
+#ifdef TOURNEY
+//===========================================================================
+// what the library has to know about the mode, when it is loaded and when that
+// changes
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static void BotLibTourneyVars(bot_library_t *lib)
+{
+    // Handle the Tourney hook --JKK
+    if((int)hook_enable->value)
+    {
+        lib->funcs.BotLibVarSet("usehook", "1");
+        lib->funcs.BotLibVarSet("laserhook", "1");
+    } //end if
+    else
+    {
+        lib->funcs.BotLibVarSet("usehook", "0");
+        lib->funcs.BotLibVarSet("laserhook", "0");
+    } //end else
+
+    if(m_mode == MODE_TEAM)
+        lib->funcs.BotLibVarSet("teamplay", "1");
+    else
+        lib->funcs.BotLibVarSet("teamplay", "0");
+
+    // if/else, not a ternary.
+    if(rune_stat)
+        lib->funcs.BotLibVarSet("runes", "1");
+    else
+        lib->funcs.BotLibVarSet("runes", "0");
+} //end of the function BotLibTourneyVars
+//===========================================================================
+// the server has taken another configuration.  Bots are only there, and a library
+// with them, if somebody has changed the level by hand.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+void BotLib_ConfigChanged(void)
+{
+    bot_library_t *lib;
+
+    for (lib = botglobals.firstbotlib; lib; lib = lib->next)
+        BotLibTourneyVars(lib);
+} //end of the function BotLib_ConfigChanged
+#endif //TOURNEY
 //===========================================================================
 // initialize the bot library
 //
@@ -1064,28 +1114,7 @@ int BotInitLibrary(bot_library_t *lib)
                                                                 MAX_IMAGEINDEXES, imageindexes);
     if (errno != BLERR_NOERROR) return false;
 #ifdef TOURNEY
-    // Handle the Tourney hook --JKK
-    if((int)hook_enable->value)
-    {
-        lib->funcs.BotLibVarSet("usehook", "1");
-        lib->funcs.BotLibVarSet("laserhook", "1");
-    } //end if
-    else
-    {
-        lib->funcs.BotLibVarSet("usehook", "0");
-        lib->funcs.BotLibVarSet("laserhook", "0");
-    } //end else
-
-    if(m_mode == MODE_TEAM)
-        lib->funcs.BotLibVarSet("teamplay", "1");
-    else
-        lib->funcs.BotLibVarSet("teamplay", "0");
-
-    // if/else, not a ternary.
-    if(rune_stat)
-        lib->funcs.BotLibVarSet("runes", "1");
-    else
-        lib->funcs.BotLibVarSet("runes", "0");
+    BotLibTourneyVars(lib);
 #endif //TOURNEY
     return true;
 } //end of the function BotInitLibrary

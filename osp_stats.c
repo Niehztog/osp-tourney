@@ -149,7 +149,7 @@ void OSP_Stats_DateString(char *out, size_t size)
 =================
 OSP_Stats_Init
 
-Registers the cvars and opens the log.  Called once from OSP_gameInit, before
+Registers the cvars and opens the log.  Called from OSP_gameInit, before
 anything can log.
 =================
 */

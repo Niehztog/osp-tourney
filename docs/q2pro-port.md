@@ -467,6 +467,39 @@ here, and so is everything the audit it asked for turned up afterwards.
   has number 2, which is past the end of `teams[]`, and everybody who watched read a
   score in place of the game's name. A bot that was gone had number 0, so the first team
   got a point or lost one. Such a kill counts for no team now.
+* After a vote for another configuration the server never went back to its usual one,
+  although that is what `vote_config_default` is for once nobody is there. v2.75
+  restarted the server to change the configuration, and after that `__current_config`
+  said "default" again, so it never went back either. Here it is `gamemap` that loads
+  the next level, and the mark of the vote (`manual_map`) stayed for good: every later
+  level ended as if it had been voted away. A limit or a hook that somebody had voted
+  for outlasted the level in spite of `vote_carryover 0`, no high scores were kept,
+  `nextlevel_default` was cut to 15 seconds, and the board said "[ Voted server config
+  change ]" after every duel and team match. The level that follows the vote takes the
+  mark back now.
+* A configuration that had been voted for only took effect in part. The game reads most
+  of its settings once, when it starts, and v2.75 started anew for such a vote. With
+  `gamemap` the library stays, and went on with what it had read: after a vote for
+  `my_instadm.cfg` nobody had a railgun. The mode and what is read where it is used were
+  the new ones, but not the weapons, items, health and ammunition that somebody starts
+  with and how much they can carry, the armour values, names, skins and hooks of the
+  teams, who can hurt whom, the bots, the three logs, the list of allowed or banned
+  players, and the mode and features that the server tells a browser. `SpawnEntities`
+  calls `OSP_configChanged` ahead of the first entity now, and that runs `OSP_gameInit`
+  again. What outlasts a level stays as it is: the scores of the last game, the line in
+  1v1, referees, and whom they have banned, which is written down nowhere. Four things
+  to know:
+  * `maxclients`, `cheats` and whatever else the server only takes over when it starts
+    still need a restart.
+  * Whoever is on the server stays there. v2.75 had everybody connect again, and turned
+    away whoever did not know the new `password` or was not on the new list of players.
+  * A setting that a file does not mention keeps its value, as it did in v2.75.
+  * If the file has a `map` in it, the server starts anew after all (Q2PRO only when a
+    setting like `maxclients` is waiting for that), and used to forget that it should go
+    back once nobody is there. `ShutdownGame` takes care of that.
+* If the other configuration had a shorter list of maps, `NextMap` could go on from
+  behind its end, and with `map_random 0` the server hung if no map in it was for so few
+  people. `OSP_loadMaps` begins at the top then.
 * Somebody who declined the invitation to a locked team could still get onto it, in the
   same ways as somebody whom `kickplayer` had taken off. To `OSP_readdTeamMember` the
   team that invites is the one they have been on, and it stayed that after they had said

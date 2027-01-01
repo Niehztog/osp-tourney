@@ -78,6 +78,8 @@ void BotExecuteInput(edict_t *bot);
 bot_library_t *BotUseLibrary(char *path);
 void BotFreeLibrary(bot_library_t *lib);
 void BotUnloadAllLibraries(void);
+//tell the libraries that are loaded about another configuration
+void BotLib_ConfigChanged(void);
 void BotLibraryDump(void);
 void BotClientDump(void);
 bool BotStarted(edict_t *bot);

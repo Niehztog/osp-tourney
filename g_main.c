@@ -101,6 +101,12 @@ static void ShutdownGame(void)
 
     OSP_Stats_Shutdown(reason);
 
+    // Somebody who starts the server anew by hand wants the configuration that it
+    // has then, and not to be led back from it.  But a file that was voted for may
+    // have a `map` in it, which does the same, and sv_recycle has `gamemap` do it.
+    if (manual_map != 2 && strcmp(reason, "gamemap"))
+        gi.cvar_set("__current_config", "default");
+
     memset(&game, 0, sizeof(game));
 
     gi.FreeTags(TAG_LEVEL);
@@ -603,6 +609,11 @@ static void G_RunFrame(void)
                 char    command[256];
                 edict_t *nextent;
 
+                // This level ends like any other.  OSP_endClean takes the flag
+                // back with everything else, but SpawnEntities has yet to see it.
+                OSP_endClean();
+                manual_map = 2;
+
                 OSP_loadMaps();
                 nextent = NextMap();
                 level.exitintermission = 0;
@@ -660,6 +671,7 @@ static void G_RunFrame(void)
                 char    command[256];
 
                 OSP_endClean();
+                manual_map = 2;     // the next level has another configuration
                 gi.cvar_set("__current_config", "default");
                 gi.dprintf("Changing back to default config: %s\n",
                            vote_config_defaultname->string);

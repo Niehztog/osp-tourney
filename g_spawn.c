@@ -703,6 +703,21 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
     for (i = 0; i < game.maxclients; i++)
         g_edicts[i + 1].client = game.clients + i;
 
+    // A CONFIGURATION TRANSITION STARTS THE GAME'S SETTINGS ANEW, and here is the
+    // place for it.  `manual_map == 2` is the passed `vote config` path, or the way
+    // back to the default configuration, and either reaches this map having already
+    // had the engine run its `exec`.  Before the entities, because SP_worldspawn
+    // tells everybody the names of the teams and opens the table of high scores,
+    // and every item asks whether it is allowed.
+    //
+    // Only on that transition.  An ordinary level change under `vote_carryover`
+    // must leave a live `runes` vote standing, which is why this is not
+    // unconditional.  The flag has done its work then.  v2.75 restarted the
+    // server, which took it along; here it used to stay for good.
+    if (manual_map == 2)
+        OSP_configChanged();
+    manual_map = 0;
+
     ent = NULL;
     inhibit = 0;
 
@@ -773,23 +788,6 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
     pl_reload = gi.cvar("player_reload", "0", 0);
     if ((int)pl_reload->value)
         OSP_playerlist_svcmd();
-
-    // A CONFIGURATION TRANSITION REFRESHES THE RUNE CACHE, and here is the only
-    // place it can.  `manual_map == 2` is the passed `vote config` path, and it
-    // reaches this map having already had the engine run its `exec` -- so
-    // `runes_enable` is the new configuration's, while `rune_stat` is still the
-    // old one's.  Nothing else recomputes it: OSP_gameInit runs once per process
-    // and OSP_endClean's reload is skipped on exactly this transition (and is
-    // not called on it at all).  Before OSP_setupRuneSpawn below, which reads
-    // the cache.
-    //
-    // Only on that transition.  An ordinary level change under `vote_carryover`
-    // must leave a live `runes` vote standing, which is why this is not
-    // unconditional -- and OSP_endClean clears `manual_map` at the end of this
-    // map, so it fires once per config change rather than once per map after
-    // one.
-    if (manual_map == 2)
-        OSP_SyncRuneState();
 
     if ((int)runes_enable->value) {
         runespawn = 0;

@@ -18,7 +18,6 @@ int reconn_index = 2;
 int connected_clients = 0;
 int active_clients = 0;
 int bot_watch = 1;
-int game_init = 0;
 int m_mode = 0;
 int sync_stat = 8;
 int sync_frame = 0;
@@ -269,13 +268,7 @@ int OSP_matchMode(void)
 //
 // `rune_stat` is a CACHE of a cvar, and it had two derivations with two
 // different rules -- OSP_gameInit capped the value at 0x1f, OSP_endClean did
-// not -- and the configuration transition had no derivation at all.
-// OSP_gameInit runs once per PROCESS, from InitGame, so nothing recomputed the
-// cache when a passed `vote config` exec'd a config that set `runes_enable` to
-// something else: the old mask survived into the new configuration's map, so
-// enabling runes scheduled a spawner that found no enabled type, and disabling
-// them left the rune effects live and still advertised to the HUD and to the
-// bot brain.
+// not.
 //
 // A live `runes` vote deliberately writes `rune_stat` WITHOUT rewriting
 // `runes_enable`, which is why this is a function callers choose to call rather
@@ -287,13 +280,40 @@ void OSP_SyncRuneState(void)
         rune_stat = 0x1f;
 }
 
+// The player_ban and player_file that the player list was read for.
+static char player_list[MAX_OSPATH + 16];
+
+// Between two levels the server has taken another configuration: one that was
+// voted for, or its default one again.  v2.75 restarted for that, and the library
+// began anew.  This one stays, and begins anew in here: everything that it goes by
+// is read again, from the weapons somebody starts with to the names of the logs.
+// The list of maps has been read before the level a vote leads to was chosen, but
+// on the way back the `exec` has run only since.
+void OSP_configChanged(void)
+{
+    OSP_Stats_Shutdown("config change");
+    sl_CloseLogFile();
+
+    OSP_loadMaps();
+    OSP_gameInit();
+    sl_Logging(&gi, "OSP Tourney DM");
+
+    BotLib_ConfigChanged();
+}
+
 // Register every cvar the mod owns and clamp the ones that have a legal range.
+// Runs when the library is loaded, and again for every configuration it takes, which
+// is why nothing is cleared here that outlasts a level: the last game's scores and
+// accuracy, the bans, the line in 1v1.
 // gamex86.dll: 10023D00..10025911
 // gamei386.so: 00048254..0004AA2E
 void OSP_gameInit(void)
 {
     char        buf[32];
+    char        list[sizeof(player_list)];
     int         i;
+    cvar_t      *pfile;
+    cvar_t      *pban;
 
     gi.cvar("sv_airaccelerate", "0", 0);
     resp_delay = gi.cvar("respawn_delay", "0", 0);
@@ -320,7 +340,12 @@ void OSP_gameInit(void)
     bots_warmuptime = gi.cvar("bots_warmuptime", "0", 0);
 
     match_mode = gi.cvar("match_mode", "0", 0);
+    i = m_mode;
     m_mode = OSP_matchMode();
+    if (m_mode != i)
+        p_order[25] = 0;
+    p_order[26] = 0;
+    p_order[27] = 0;
     match_type = gi.cvar("match_type", "RegularDM", CVAR_SERVERINFO);
     match_features = gi.cvar("match_info", "None", CVAR_SERVERINFO);
     match_latejoin = gi.cvar("match_latejoin", "2", 0);
@@ -430,9 +455,12 @@ void OSP_gameInit(void)
     vote_carryover = gi.cvar("vote_carryover", "1", 0);
     vote_config_default = gi.cvar("vote_config_default", "0", 0);
     vote_config_defaultname = gi.cvar("vote_config_defaultname", "default", 0);
+    // v2.75 set it to "default" here, and so could never go back from a configuration
+    // that it had restarted for.  ShutdownGame does that now, unless the restart is
+    // part of the vote.
     __current_config = gi.cvar("__current_config", "default", 0);
-    gi.cvar_set("__current_config", "default");
-    if (!(int)vote_enable_config->value) {
+    if (!(int)vote_enable_config->value &&
+        !strcmp(__current_config->string, "default")) {
         gi.cvar_set("vote_config_default", "0");
         gi.cvar_set("vote_config_defaultname", "default");
     }
@@ -473,6 +501,8 @@ void OSP_gameInit(void)
     client_maxfps = gi.cvar("client_maxfps", "0", 0);
     if ((int)client_maxfps->value)
         client_maxframes = (int)(1000.0f / client_maxfps->value);
+    else
+        client_maxframes = 0;
     client_minping = gi.cvar("client_minping", "0", 0);
     client_maxping = gi.cvar("client_maxping", "0", 0);
     client_maxrate = gi.cvar("client_maxrate", "0", 0);
@@ -496,34 +526,28 @@ void OSP_gameInit(void)
 
     OSP_initWeapItem();
 
-    // The team names, skins and hook colours are read once per server run, not
-    // once per map -- game_init is the latch.
-    if (!game_init) {
-        game_init = 1;
+    team_a_hookcolor = gi.cvar("team_a_hookcolor", "0xf2f2f2f2", 0);
+    Q_strlcpy((char *)teams[0].osp_m0c0, team_a_hookcolor->string,
+              sizeof(teams[0].osp_m0c0));
+    team_a_skin = gi.cvar("team_a_skin", "female/athena", 0);
+    Q_strlcpy(teams[0].skin, team_a_skin->string, sizeof(teams[0].skin));
+    team_a_name = gi.cvar("team_a_name", "Hometeam", 0);
+    // 16, not sizeof: a team name is drawn in a 15-column status bar cell
+    Q_strlcpy(teams[0].netname, team_a_name->string, 16);
+    Q_strlcpy(teams[0].greenname, team_a_name->string, 16);
+    for (i = 0; i < strlen(teams[0].greenname); i++)
+        teams[0].greenname[i] += 128;
 
-        team_a_hookcolor = gi.cvar("team_a_hookcolor", "0xf2f2f2f2", 0);
-        Q_strlcpy((char *)teams[0].osp_m0c0, team_a_hookcolor->string,
-                  sizeof(teams[0].osp_m0c0));
-        team_a_skin = gi.cvar("team_a_skin", "female/athena", 0);
-        Q_strlcpy(teams[0].skin, team_a_skin->string, sizeof(teams[0].skin));
-        team_a_name = gi.cvar("team_a_name", "Hometeam", 0);
-        // 16, not sizeof: a team name is drawn in a 15-column status bar cell
-        Q_strlcpy(teams[0].netname, team_a_name->string, 16);
-        Q_strlcpy(teams[0].greenname, team_a_name->string, 16);
-        for (i = 0; i < strlen(teams[0].greenname); i++)
-            teams[0].greenname[i] += 128;
-
-        team_b_hookcolor = gi.cvar("team_b_hookcolor", "0xd1d1d1d1", 0);
-        Q_strlcpy((char *)teams[1].osp_m0c0, team_b_hookcolor->string,
-                  sizeof(teams[1].osp_m0c0));
-        team_b_skin = gi.cvar("team_b_skin", "male/sniper", 0);
-        Q_strlcpy(teams[1].skin, team_b_skin->string, sizeof(teams[1].skin));
-        team_b_name = gi.cvar("team_b_name", "Visitors", 0);
-        Q_strlcpy(teams[1].netname, team_b_name->string, 16);
-        Q_strlcpy(teams[1].greenname, team_b_name->string, 16);
-        for (i = 0; i < strlen(teams[1].greenname); i++)
-            teams[1].greenname[i] += 128;
-    }
+    team_b_hookcolor = gi.cvar("team_b_hookcolor", "0xd1d1d1d1", 0);
+    Q_strlcpy((char *)teams[1].osp_m0c0, team_b_hookcolor->string,
+              sizeof(teams[1].osp_m0c0));
+    team_b_skin = gi.cvar("team_b_skin", "male/sniper", 0);
+    Q_strlcpy(teams[1].skin, team_b_skin->string, sizeof(teams[1].skin));
+    team_b_name = gi.cvar("team_b_name", "Visitors", 0);
+    Q_strlcpy(teams[1].netname, team_b_name->string, 16);
+    Q_strlcpy(teams[1].greenname, team_b_name->string, 16);
+    for (i = 0; i < strlen(teams[1].greenname); i++)
+        teams[1].greenname[i] += 128;
 
     // 1v1 is two teams of one, whatever the server asked for.
     //
@@ -702,31 +726,28 @@ void OSP_gameInit(void)
     } else
         gi.dprintf("\nClient voting DISABLED!\n\n");
 
+    // What OSP_endClean goes back to after a vote, unless vote_carryover is on.
     Q_strlcpy(default_timelimit, timelimit->string, sizeof(default_timelimit));
     Q_strlcpy(default_fraglimit, fraglimit->string, sizeof(default_fraglimit));
     Q_strlcpy(default_hook, hook_enable->string, sizeof(default_hook));
 
     item_settings = OSP_checkItems();
 
-    for (i = 0; i < 256; i++) {
-        p_acc[i].netname[0] = 0;
-        o_acc[i].netname[0] = 0;
+    // A referee's bans are nowhere but in the list, so it is only read again for a
+    // configuration that has another one, or another use for it.
+    pfile = gi.cvar("player_file", "players.txt", 0);
+    pban = gi.cvar("player_ban", "0", 0);
+    Q_snprintf(list, sizeof(list), "%d %s", (int)pban->value, pfile->string);
+    if (strcmp(list, player_list)) {
+        Q_strlcpy(player_list, list, sizeof(player_list));
+        OSP_loadPlayers(pfile->string);
     }
-
-    OSP_playerlist_svcmd();
 
     if ((int)vote_enable_config->value)
         OSP_configLoad();
 
-    old_scores[0] = 0;
-    server_log = NULL;
     OSP_setupAdminLog();
 
-    p_order[25] = 0;
-    p_order[26] = 0;
-    p_order[27] = 0;
-    botglobals.numbots = 0;
-    bots_votedin = 0;
     bots_delaytime = (int)bots_delayload->value * 125 + 15;
     bots_loadstat = (int)bots_autoload->value;
 
@@ -3094,8 +3115,12 @@ void OSP_setupAdminLog(void)
     logmode = gi.cvar("server_adminlog", "0", 0);
     adminname = gi.cvar("server_adminname", "serveradmin.log", 0);
 
-    if (!(int)logmode->value) {
+    if (server_log) {
+        fclose(server_log);
         server_log = NULL;
+    }
+
+    if (!(int)logmode->value) {
         gi.dprintf("Local server admin logging disabled.\n");
         return;
     }

@@ -224,6 +224,11 @@ void OSP_loadMaps(void)
             }
         }
     }
+
+    // NextMap goes on from here if the level is not in the list, and this may be
+    // another, shorter one.
+    if (cur_map >= (int)map_size)
+        cur_map = 0;
 }
 
 // One line of maps.txt, tokenised a character at a time: `<map name> [min]

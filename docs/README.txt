@@ -822,6 +822,12 @@ Points to consider (for the administrator):
 	  voted in.  Even if you forget, the worst that can
 	  happen is that clients will have to wait for 2 back-to-
 	  back loads of a map before they can begin play.
+	- Everything in such a file takes effect with the next
+	  level, except for "maxclients", "cheats" and whatever
+	  else needs a restart of the server.  A setting that a
+	  file does not mention keeps the value that it had.
+	  Whoever is on the server can stay, even without the
+	  password of the new file.
 	- The list of the alternate server configuration files that
 	  should be made available (specified in the server variable:
 	  "set vote_config_list <filename>") is a single column text
