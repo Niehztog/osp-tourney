@@ -40,6 +40,8 @@ void OSP_ChaseCam(edict_t *ent)
     if (clp->chase_target) {
         if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
             return;
+        if (OSP_refuseLatecomer(ent))
+            return;
 
         if (!clp->resp.osp_r030 || m_mode == 3) {
             if (m_mode > 1 && !OSP_addTeamMember(ent, 2))
@@ -106,6 +108,7 @@ void OSP_ChaseCam(edict_t *ent)
 
             if (clp->resp.osp_r030 && clp->resp.entered == ENTERED_ENTERED) {
                 clp->resp.osp_r248 = clp->resp.score;
+                clp->resp.osp_left_framenum = level.framenum;
 
                 if (m_mode > 1 && clp->resp.team != 2)
                     OSP_removeTeamMember(ent, false);
@@ -165,6 +168,28 @@ void OSP_ChaseCam(edict_t *ent)
     OSP_Stats_PlayerMode(ent, "Chasecam");
 }
 
+// Makes an observer of somebody who plays, injured or not.  OSP_startObserve is for
+// those who ask to be one themselves.
+void OSP_makeObserver(edict_t *ent)
+{
+    gclient_t   *cl = ent->client;
+
+    if (sync_stat < 4) {
+        OSP_notready_cmd(ent, true);
+        OSP_CheckReady();
+    }
+
+    if (rune_stat)
+        OSP_deadDropRune(ent);
+
+    OSP_observerTeamFrags(ent);
+    cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
+    cl->resp.osp_r000 = 0;
+    cl->menu = NULL;
+    cl->inmenu = false;
+    OSP_removeChaseCam(ent);
+}
+
 // gamex86.dll: 1001C72D..1001CA58
 // gamei386.so: 0005496C..00054BFD
 void OSP_startObserve(edict_t *ent)
@@ -196,6 +221,8 @@ void OSP_startObserve(edict_t *ent)
 
     if (cl->resp.entered == 2) {
         if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
+            return;
+        if (OSP_refuseLatecomer(ent))
             return;
 
         if (!cl->resp.osp_r030 || m_mode == 3) {
@@ -234,22 +261,8 @@ void OSP_startObserve(edict_t *ent)
         EntityListAdd(ent);
         OSP_DoRankSort();
         OSP_Stats_PlayerEnter(ent);
-    } else {
-        if (sync_stat < 4) {
-            OSP_notready_cmd(ent, true);
-            OSP_CheckReady();
-        }
-
-        if (rune_stat)
-            OSP_deadDropRune(ent);
-
-        OSP_observerTeamFrags(ent);
-        cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
-        cl->resp.osp_r000 = 0;
-        cl->menu = NULL;
-        cl->inmenu = false;
-        OSP_removeChaseCam(ent);
-    }
+    } else
+        OSP_makeObserver(ent);
 }
 
 // gamex86.dll: 1001CA58..1001CD50
@@ -289,6 +302,7 @@ void OSP_removeChaseCam(edict_t *ent)
 
     if (client->resp.osp_r030 && client->resp.entered == ENTERED_ENTERED) {
         client->resp.osp_r248 = client->resp.score;
+        client->resp.osp_left_framenum = level.framenum;
 
         if (m_mode > 1 && client->resp.team != 2)
             OSP_removeTeamMember(ent, false);

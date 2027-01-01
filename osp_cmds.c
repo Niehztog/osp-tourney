@@ -480,6 +480,25 @@ void OSP_oldAccuracyInfo(edict_t *ent, int cid)
     gi.cprintf(ent, PRINT_HIGH, "\n");
 }
 
+// With match_latejoin 0 or 1 nobody enters a match that has begun.  Returns true,
+// and says so, to somebody who is watching and wants to.  Whoever has played in
+// this match may come back to it, a captain may invite others, and bots come and go
+// as the server likes.
+bool OSP_refuseLatecomer(edict_t *ent)
+{
+    if (sync_stat != 4 || (int)match_latejoin->value > 1)
+        return false;
+
+    if (ent->client->resp.entered == ENTERED_ENTERED ||
+        ent->client->resp.osp_left_framenum >= sync_frame ||
+        ent->client->resp.osp_r078 || (ent->flags & FL_OSP_NOCMD))
+        return false;
+
+    gi.cprintf(ent, PRINT_HIGH,
+               "Sorry, you cannot enter a match in progress\n");
+    return true;
+}
+
 // gamex86.dll: 1001E9AB..1001EB3F
 // gamei386.so: 0005693C..00056A99
 void OSP_ffajoin_cmd(edict_t *ent)

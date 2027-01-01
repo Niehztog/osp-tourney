@@ -1275,6 +1275,7 @@ void    OSP_hud_cmd(edict_t *ent);
 void    OSP_yes_cmd(edict_t *ent);
 void    OSP_no_cmd(edict_t *ent);
 void    OSP_ChaseCam(edict_t *ent);
+void    OSP_makeObserver(edict_t *ent);
 void    OSP_startObserve(edict_t *ent);
 void    OSP_removeChaseCam(edict_t *ent);
 bool CameraCmd(edict_t *ent, bool force);
@@ -1589,6 +1590,7 @@ void     OSP_accuracy_cmd(edict_t *ent);
 void     OSP_accuracyInfo(edict_t *ent, char *name, int cid);
 void     OSP_oldaccuracy_cmd(edict_t *ent);
 void     OSP_oldAccuracyInfo(edict_t *ent, int cid);
+bool     OSP_refuseLatecomer(edict_t *ent);
 void     OSP_ffajoin_cmd(edict_t *ent);
 void     OSP_vote_cmd(edict_t *ent, int a, int b, char *what, char *value);
 void     OSP_map_vote(void);
@@ -1685,6 +1687,8 @@ void     OSP_showPlayer(edict_t *ent);
 // osp_teams.c / osp_players.c (<INVENTED FILENAMES>).
 int      OSP_teamCount(int team);
 int      OSP_teamReady(int team);
+bool     OSP_isLockedOut(edict_t *ent, int team);
+void     OSP_dropInvitation(edict_t *ent);
 bool OSP_1v1Team(edict_t *ent);
 void     OSP_1v1Add(edict_t *ent);
 void     OSP_1v1QueueCheck(void);
@@ -1829,6 +1833,12 @@ typedef struct {
     int       osp_r2d4;
     int       osp_r2d8;
     int       osp_r2dc;
+
+    int       osp_left_framenum;    // when they last left the game to watch
+    bool      osp_removed;          // `kickplayer` took them off team osp_r2cc
+    bool      osp_invited;          // osp_r030 and osp_r2cc are the invitation's, and
+    int       osp_before_r030;      // these are what they were, see OSP_dropInvitation
+    int       osp_before_r2cc;
 } client_respawn_t;
 
 // this structure is cleared on each PutClientInServer(),

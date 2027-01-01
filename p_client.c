@@ -1565,6 +1565,7 @@ void ClientBegin(edict_t *ent)
             ent->client->resp.score = -100;
             ent->client->resp.osp_r2d4 =
                 ent->client->resp.osp_r018 - ent->client->resp.enterframe;
+            ent->client->resp.osp_left_framenum = level.framenum;
             ent->client->resp.osp_r2dc = 0;     // set if they dropped while dead
             OSP_observerTeamFrags(ent);
         } else {

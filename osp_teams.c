@@ -95,6 +95,14 @@ int OSP_teamReady(int team)
     return count;
 }
 
+// Whether a team is locked for somebody.  It is not for those whom its captain has
+// invited, or who know its joincode.  v2.75 took any invitation, the other team's
+// as well.
+bool OSP_isLockedOut(edict_t *ent, int team)
+{
+    return teams[team].osp_m0f4 && ent->client->resp.osp_r078 != team + 1;
+}
+
 // Put a client on a team. `team` == 2 means "no team yet, pick one": the mod
 // then tries the client's remembered default team first (OSP_defaultTeam), and
 // failing that balances by head count, breaking ties towards team 0 and never
@@ -141,9 +149,21 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
             team = 1;
         else
             team = 0;
+
+        // The one with room for them may be locked.
+        if (OSP_teamCount(team) >= (int)team_maxplayers->value) {
+            if (!(ent->flags & FL_OSP_NOCMD))
+                gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked, and \"%s\" is full.\n",
+                           teams[1 - team].netname, teams[team].netname);
+            else
+                BotDestroy(ent);
+            return false;
+        }
     }
 
     ent->client->resp.team = team;
+    ent->client->resp.osp_removed = false;
+    ent->client->resp.osp_invited = false;
     OSP_Stats_TeamJoin(ent);
 
     if (!(ent->flags & FL_OSP_NOCMD)) {
@@ -222,6 +242,8 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
 // a skin on the edict; on connect this matches them against the two teams and,
 // if the team it picks is still empty, renames/reskins that team to suit --
 // swapping the two teams' names or skins over if the other one is in the way.
+// Everybody has such a name once they have been on a team, so v2.75 let them all
+// back into it when it was locked, as long as the other one was not.
 // gamex86.dll: 10037A9C..1003820B
 // gamei386.so: 00063F90..000649C9
 bool OSP_defaultTeam(edict_t *ent)
@@ -237,6 +259,8 @@ bool OSP_defaultTeam(edict_t *ent)
         return false;
 
     for (k = 1; k >= 0; k--) {
+        if (OSP_isLockedOut(ent, k))
+            continue;
         if (OSP_teamCount(k))
             team = k;
         if (!Q_stricmp(teams[k].skin, ent->osp_e3b0) ||
@@ -585,6 +609,7 @@ void OSP_removeTeamMember(edict_t *ent, bool quiet)
     }
 
     ent->client->resp.osp_r2cc = tno;
+    ent->client->resp.osp_invited = false;
     ent->client->resp.team = 2;
     ent->client->resp.osp_r2c4 = 0;
 
@@ -595,7 +620,8 @@ void OSP_removeTeamMember(edict_t *ent, bool quiet)
 // Rejoin the team the client was last on -- resp.osp_r2cc is where
 // OSP_removeTeamMember parked it. resp.osp_r078 non-zero means the client got
 // here from an invitation, which only changes which "team is full" text they
-// get back.
+// get back.  Whoever left by themselves still belongs to it, locked or not.
+// Whoever was taken off it does not, and v2.75 knew no difference.
 // gamex86.dll: 10038B29..10038EA0
 // gamei386.so: 000653F0..000657C0
 bool OSP_readdTeamMember(edict_t *ent)
@@ -609,9 +635,14 @@ bool OSP_readdTeamMember(edict_t *ent)
     if (team == 2)
         return false;
 
+    if (ent->client->resp.osp_removed && OSP_isLockedOut(ent, team)) {
+        gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[team].netname);
+        return false;
+    }
+
     if (OSP_teamCount(team) >= (int)team_maxplayers->value) {
         if (ent->client->resp.osp_r078) {
-            ent->client->resp.osp_r078 = 0;
+            OSP_dropInvitation(ent);
             gi.cprintf(ent, PRINT_HIGH, "Sorry, the inviting team is now full!\n");
         } else
             gi.cprintf(ent, PRINT_HIGH, "Sorry, your team is now full!\n");
@@ -620,6 +651,8 @@ bool OSP_readdTeamMember(edict_t *ent)
 
     OSP_Stats_TeamJoin(ent);
     ent->client->resp.team = ent->client->resp.osp_r2cc;
+    ent->client->resp.osp_removed = false;
+    ent->client->resp.osp_invited = false;
 
     if (!(ent->flags & FL_OSP_NOCMD)) {
         Q_snprintf(tmp, sizeof(tmp), "skin %s\n", teams[team].skin);
@@ -1044,7 +1077,7 @@ void OSP_teamskin_cmd(edict_t *ent)
 // `team [<name>]`. `name` non-NULL is the OSP_joincode_cmd entry, which has
 // already picked the team; otherwise the name comes from the command line.
 // resp.osp_r078 is the pending invitation: 1 or 2 meaning "invited to team
-// 0 or 1", and it is what lets a player past a locked or full team.
+// 0 or 1", and it is what lets a player past that team being locked or full.
 // gamex86.dll: 10039E6B..1003A309
 // gamei386.so: 00066A40..00066FB4
 void OSP_teamjoin_cmd(edict_t *ent, char *name)
@@ -1080,6 +1113,9 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
         return;
     }
 
+    if (OSP_refuseLatecomer(ent))
+        return;
+
     for (i = 0; i < 2; i++) {
         if (!Q_stricmp(teamname, teams[i].netname)) {
             if (!((OSP_teamCount(i) >= (int)team_maxplayers->value && !invited &&
@@ -1088,7 +1124,7 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
                      (sync_stat <= 2 ||
                       (int)match_latejoin->value != 2 ||
                       OSP_teamCount(i) >= (int)team_maxplayers->value)))) ||
-                  (teams[i].osp_m0f4 && !invited))) {
+                  OSP_isLockedOut(ent, i))) {
                 if (invited) {
                     if (i != invited - 1 &&
                         OSP_teamCount(i) >= (int)team_maxplayers->value) {
@@ -1137,7 +1173,7 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
                 return;
             }
 
-            if (teams[i].osp_m0f4 && !invited)
+            if (OSP_isLockedOut(ent, i))
                 gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[i].netname);
             else
                 gi.cprintf(ent, PRINT_HIGH, "\"%s\" is full.\n", teams[i].netname);
@@ -1179,13 +1215,14 @@ void OSP_switchteam_cmd(edict_t *ent)
             return;
         }
 
-        if (teams[1 - team].osp_m0f4 && !ent->client->resp.osp_r078) {
+        if (OSP_isLockedOut(ent, 1 - team)) {
             gi.cprintf(ent, PRINT_HIGH, "Sorry, \"%s\" is locked.\n",
                        teams[1 - team].netname);
             return;
         }
 
-        if (!ent->client->resp.osp_r078 && (int)match_latejoin->value < 2) {
+        if (ent->client->resp.osp_r078 != (1 - team) + 1 &&
+            (int)match_latejoin->value < 2) {
             gi.cprintf(ent, PRINT_HIGH,
                        "You need to be invited to switch teams.\n");
             return;
@@ -1259,6 +1296,10 @@ void OSP_teaminvite_cmd(edict_t *ent)
             return;
         }
 
+        target->client->resp.osp_invited = true;
+        target->client->resp.osp_before_r030 = target->client->resp.osp_r030;
+        target->client->resp.osp_before_r2cc = target->client->resp.osp_r2cc;
+
         target->client->resp.osp_r030 = 1;
         target->client->resp.osp_r078 = ent->client->resp.team + 1;
         target->client->resp.osp_r2cc = ent->client->resp.team;
@@ -1268,6 +1309,23 @@ void OSP_teaminvite_cmd(edict_t *ent)
         gi.cprintf(ent, PRINT_HIGH, "%s has been sent a \"join\" invitation.\n",
                    target->client->pers.greenname);
         OSP_inviteMenu(target);
+    }
+}
+
+// Nothing comes of an invitation: they have declined it, or the team is full.
+// `observe` takes somebody who has been in the game before back to the team they
+// were last on, locked or not, and an invitation is made to look like that.  v2.75
+// left it so, and whoever had said no could still get onto the locked team.  Once
+// they have joined or left a team the two are their own.
+void OSP_dropInvitation(edict_t *ent)
+{
+    client_respawn_t    *resp = &ent->client->resp;
+
+    resp->osp_r078 = 0;
+    if (resp->osp_invited) {
+        resp->osp_invited = false;
+        resp->osp_r030 = resp->osp_before_r030;
+        resp->osp_r2cc = resp->osp_before_r2cc;
     }
 }
 
@@ -1618,7 +1676,8 @@ void OSP_captains_cmd(edict_t *ent)
 
 // A captain (or a referee, who must name the team first) drops a player from
 // the team. A bot is destroyed outright through the Gladiator SDK's `removebot`
-// server command; a human is dropped into observer mode.
+// server command; a human is dropped into observer mode, and does not get back
+// while the team is locked unless they are invited again or know the joincode.
 // gamex86.dll: 1003B3AB..1003B6BC
 // gamei386.so: 000681CC..000684DE
 void OSP_kickplayer_cmd(edict_t *ent)
@@ -1683,18 +1742,29 @@ void OSP_kickplayer_cmd(edict_t *ent)
         return;
     }
 
+    // To take oneself off the team is to `observe`, and no way around its rules.
+    if (victim == ent) {
+        OSP_startObserve(ent);
+        return;
+    }
+
+    // By name, whichever way they were found: that is all removebot knows.
     gi.bprintf(PRINT_HIGH, "%s has been removed from \"%s\"\n",
-               pname, teams[tnum].netname);
+               victim->client->pers.netname, teams[tnum].netname);
 
     if (victim->flags & FL_OSP_NOCMD) {
-        BotServerCommand("sv", "removebot", pname, 0);
+        BotServerCommand("sv", "removebot", victim->client->pers.netname, 0);
         // The target's own oddity, reproduced: the counter is subtracted from
         // itself and the (always zero) result clamped.
         bots_votedin -= bots_votedin;
         if (bots_votedin < 0)
             bots_votedin = 0;
-    } else
-        OSP_startObserve(victim);
+    } else {
+        OSP_makeObserver(victim);
+        victim->client->resp.osp_removed = true;
+        if (victim->client->resp.osp_r078 == tnum + 1)
+            victim->client->resp.osp_r078 = 0;
+    }
 }
 
 // `queue` -- print the 1v1 waiting line. The two slots at the head of it also

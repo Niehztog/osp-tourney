@@ -197,6 +197,8 @@ Teamplay/1V1 (where applicable) commands
 				parameter to give captain-ship to <player_name>
 	kickplayer/remove <player_name|player_ID> - Removes <player_name>
 				(or player_ID) from team (Captain-use only).
+				If the team is locked, the player can only come back
+				when "invite"d again or with the joincode.
 	time/matchpause/timein - Calls a time-out/time-in, depending on current
 					 match paused status (Captain-use only).
 	checkpoint <string>: Notifies teammate bots of location of checkpoint
@@ -227,6 +229,9 @@ REFEREE-CLIENT COMMANDS:
 				 <player_name>.
 	kickplayer/remove <teamname> <player_name> - Removes <player_name> that is a
 						     member of <teamname>.
+						     If the team is locked, the player can only
+						     come back when "invite"d again or with the
+						     joincode.
 	time/matchpause/timein - Allows referee to unpause a match that has been
 				 put into "time-out" mode.  Referees cannot use
 				 this command to call a timeout if they are not

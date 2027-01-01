@@ -57,6 +57,8 @@ bool CameraCmd(edict_t *ent, bool force)
         if (ent->client->osp_t040) {
             if (m_mode == 3 && !OSP_1v1AllowJoin(ent))
                 return false;
+            if (OSP_refuseLatecomer(ent))
+                return false;
 
             if (cl->resp.entered != 16 && !active_clients) {
                 gi.cprintf(ent, PRINT_HIGH, "No clients to track.\n");
@@ -150,6 +152,7 @@ bool CameraCmd(edict_t *ent, bool force)
 
         if (cl->resp.osp_r030 && cl->resp.entered == ENTERED_ENTERED) {
             cl->resp.osp_r248 = cl->resp.score;
+            cl->resp.osp_left_framenum = level.framenum;
             if (m_mode > 1 && cl->resp.team != 2)
                 OSP_removeTeamMember(ent, false);
         }

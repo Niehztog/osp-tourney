@@ -797,7 +797,7 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
     }
 
     if (!ent->client->resp.osp_r030 && m_mode == 2 &&
-        (!teams[tnum].osp_m0f4 || invited) && pick == tnum) {
+        !OSP_isLockedOut(ent, tnum) && pick == tnum) {
         if (OSP_defaultTeam(ent))
             goto joined;
     }
@@ -809,7 +809,7 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
          || (m_mode == 2 && ((int)match_latejoin->value > 2
                              || (sync_stat > 2 && (int)match_latejoin->value == 2 &&
                                  OSP_teamCount(tnum) < (int)team_maxplayers->value))))
-        && !(teams[tnum].osp_m0f4 && !invited)) {
+        && !OSP_isLockedOut(ent, tnum)) {
         if (invited) {
             if (tnum != invited - 1 &&
                 OSP_teamCount(tnum) >= (int)team_maxplayers->value) {
@@ -825,7 +825,7 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
             return;
         goto joined;
     } else {
-        if (teams[tnum].osp_m0f4 && !invited)
+        if (OSP_isLockedOut(ent, tnum))
             gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[tnum].netname);
         else
             gi.cprintf(ent, PRINT_HIGH, "\"%s\" is full.\n", teams[tnum].netname);
@@ -2103,14 +2103,16 @@ void OSP_declineVote_menu(edict_t *ent, pmenu_t *p)
 // gamei386.so: 000616B8..00061731
 int OSP_updateInviteMenu(edict_t *ent)
 {
-    static int  num_team;
+    // An open menu has its own copy of this pointer, but not of what it points to.
+    // v2.75 had one variable for everybody, and "Accept Invitation" led to the team
+    // that had invited somebody last.
+    static int  num_team[2] = { 0, 1 };
     static char teamname[32];
 
     Q_snprintf(teamname, sizeof(teamname), "%s",
                OSP_teamNameFor(ent->client->resp.osp_r2cc));
-    num_team = ent->client->resp.osp_r078 - 1;
     Invite_Menu[7].text = teamname;
-    Invite_Menu[11].arg = &num_team;
+    Invite_Menu[11].arg = &num_team[ent->client->resp.osp_r078 == 2];
     return 11;
 }
 
@@ -2141,7 +2143,7 @@ void OSP_inviteClose_menu(edict_t *ent, pmenu_t *p)
                    ent->client->pers.greenname);
     }
 
-    ent->client->resp.osp_r078 = 0;
+    OSP_dropInvitation(ent);
 }
 
 // gamex86.dll: 10034944..100349F2

@@ -338,6 +338,40 @@ here, and so is everything the audit it asked for turned up afterwards.
   * `OSP_throwOut` keeps no record of somebody who is kicked by a vote, a referee
     or the mod itself under `match_latejoin 0`. The server's own `kick` is a lost
     connection like any other to the game.
+* `kickplayer` calls `OSP_startObserve` as well, to take somebody off their team.
+  While a match is running, that refuses whoever is injured: everybody read that the
+  player had been removed, and they played on in the team. `OSP_makeObserver` takes
+  them out whatever state they are in. A captain who names themselves goes by the
+  rules of `observe` as before. A bot that was picked by its number was announced
+  under that number, and stayed; the command goes by its name now.
+* Somebody whom `kickplayer` had taken off a locked team was back on it at once, with
+  `observe`, by typing `chasecam` or `autocam` a second time, or with the menu rows that
+  leave those modes. `OSP_readdTeamMember` puts whoever steps out to watch back on their
+  team, locked or not, and did the same for them. `resp.osp_removed` tells the two apart
+  now. A removed player can come back once the team is unlocked or they are invited
+  again, and with the joincode, which the captain can change. A locked team was open in
+  a few more ways, and everything asks `OSP_isLockedOut` now:
+  * An invitation from one team got its owner into the other one, too, and "Accept
+    Invitation" led to whichever team had invited somebody last: the menu had one
+    variable for everybody.
+  * `OSP_defaultTeam` put people on the team whose name or skin their client has as its
+    default. The mod sets both for everybody who joins a team, so whoever had been on a
+    locked one got in as long as the other one was not locked.
+  * If the team that was not locked was full, `OSP_addTeamMember` put one more on it.
+* `match_latejoin 0` and `1` close a match to everybody who is not in it when it
+  begins, but only `join` in match FFA and two rows of the menus, "Join <team>" and
+  "Enter the Game", went by that. Whoever was watching got in with `observe`, by
+  typing `chasecam` or `autocam` a second time, or with the menu rows that leave
+  those modes, and with `team <name>` if that team was unlocked. All of them ask
+  `OSP_refuseLatecomer` now. A player who has left this match to watch
+  (`resp.osp_left_framenum`) can still come back to it, and so can somebody who is
+  invited or has the joincode.
+* Somebody who declined the invitation to a locked team could still get onto it, in the
+  same ways as somebody whom `kickplayer` had taken off. To `OSP_readdTeamMember` the
+  team that invites is the one they have been on, and it stayed that after they had said
+  no. If they had been on the other team, they could not get back to that one any more.
+  `OSP_dropInvitation` puts back what was there before, also when the team is full by
+  the time they say yes.
 * `OSP_1v1Remove` wrote `p_order[-1]` when the queue was empty.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
