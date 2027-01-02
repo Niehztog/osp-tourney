@@ -443,15 +443,20 @@ static void ClientObituary(edict_t *self, edict_t *inflictor, edict_t *attacker)
                             attacker->client->resp.score++;
                             self->client->resp.osp_r014++;
                             teams[self->client->resp.team].osp_m0fc++;
-                            teams[attacker->client->resp.team].osp_m0f8++;
-                            teams[attacker->client->resp.team].osp_m100++;
+
+                            // Whoever fired the shot may have left the team
+                            // since, and team 2 is past the end of teams[].
+                            if (attacker->client->resp.team != 2) {
+                                teams[attacker->client->resp.team].osp_m0f8++;
+                                teams[attacker->client->resp.team].osp_m100++;
+                            }
 
                             if ((int)fraglimit->value &&
                                 attacker->client->resp.score >= fraglimit->value)
                                 self->client->resp.osp_r2dc = 2;
                         }
 
-                        if (m_mode == 2)
+                        if (m_mode == 2 && attacker->client->resp.team != 2)
                             OSP_playerTeamFrags(attacker);
                     } else {
                         attacker->client->resp.score++;

@@ -423,6 +423,21 @@ cvar_t *BotGet_cvar(char *var_name)
     return NULL;
 } //end of the function BotGet_cvar*/
 //===========================================================================
+// nobody is in this place, so there is no one to tell anything
+//
+// Whoever fired a shot may be gone when it kills, and v2.75 told them of the kill all the
+// same.  Once a bot has been taken out the server has no client in its place, and Yamagi's
+// ends with "SZ_GetSpace: overflow without allowoverflow set" then.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static bool NobodyThere(edict_t *ent)
+{
+    return ent->client && !ent->inuse && !ent->client->pers.connected;
+} //end of the function NobodyThere
+//===========================================================================
 //
 // Parameter:               -
 // Returns:                 -
@@ -444,10 +459,10 @@ void Bot_cprintf(edict_t *ent, int printlevel, const char *fmt, ...)
         if (printlevel == PRINT_CHAT) BotLib_BotConsoleMessage(ent, CMS_CHAT, str);
         else BotLib_BotConsoleMessage(ent, CMS_NORMAL, str);
     } //end if
-    else
+    else if (!ent || !NobodyThere(ent))
     {
         newgameimport.cprintf(ent, printlevel, "%s", str);
-    } //end else
+    } //end else if
     va_end(ap);
 } //end of the function Bot_cprintf
 //===========================================================================
@@ -463,7 +478,7 @@ void Bot_centerprintf(edict_t *ent, const char *fmt, ...)
     char str[2048];
     va_list ap;
 
-    if (!(ent->flags & FL_BOT))
+    if (!(ent->flags & FL_BOT) && !NobodyThere(ent))
     {
         va_start(ap, fmt);
         vsprintf(str, fmt, ap);

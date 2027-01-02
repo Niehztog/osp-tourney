@@ -92,6 +92,9 @@ otherwise addressed on this branch:
   to another place with everything it has now.
 - Whoever lost their place to a bot while they were loading spoke and moved as that
   bot. Bots leave those places alone now.
+- A shot could kill after its owner had left. Once a bot had been taken out, that ended
+  a Yamagi Quake II server, because nobody was there to be told of the kill. In a team
+  match the point was written past the end of `teams[]`. Neither happens now.
 - The concealed userinfo-prefix "bot" auto-ban is removed; `bot_watch` gates on
   the real bot flags instead.
 - The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.

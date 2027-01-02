@@ -683,6 +683,7 @@ extern  int     sync_stat;
 extern  int     active_clients;
 extern  int     start_count;
 extern  p_acc_t p_acc[256];
+p_acc_t *OSP_accuracyOf(const edict_t *ent);
 
 extern  game_locals_t   game;
 extern  level_locals_t  level;

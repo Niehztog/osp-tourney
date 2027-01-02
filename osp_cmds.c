@@ -353,7 +353,8 @@ void OSP_accuracyInfo(edict_t *ent, char *name, int cid)
 
     playerno = cid;
     any = 0;
-    if (Q_stricmp(name, p_acc[playerno].netname)) {
+    if (playerno < 0 || playerno >= q_countof(p_acc) ||
+        Q_stricmp(name, p_acc[playerno].netname)) {
         gi.cprintf(ent, PRINT_HIGH, "No accuracy information for \"%s\"\n", name);
         return;
     }
@@ -412,7 +413,7 @@ void OSP_oldaccuracy_cmd(edict_t *ent)
                     x++;
                 } else {
                     gi.cprintf(ent, PRINT_HIGH, "\n%s", o_acc[i].netname);
-                    x = 0;
+                    x = 1;
                 }
                 any = 1;
             }

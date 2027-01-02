@@ -791,7 +791,10 @@ void OSP_endClean(void)
     reconn_index = 2;
 
     // Snapshot each player's accuracy for the end-of-match report before the
-    // live table is reused.
+    // live table is reused.  What is left of the match before goes first: `oldstats`
+    // went on listing everybody who had ever been there, under numbers that nobody
+    // had got since.
+    memset(o_acc, 0, sizeof(o_acc));
     for (i = 1; i <= game.maxclients; i++) {
         ent = g_edicts + i;
         if (!ent->inuse || !ent->client ||
@@ -2610,6 +2613,23 @@ void OSP_checkHalt(int team)
             }
         }
     }
+}
+
+// Somebody's line in the accuracy table, for whoever fires a shot or is hit by one.
+//
+// Not everybody has one.  A shot can be in the air when its owner drops out, and hit when
+// they, or somebody else, are loading in the same place: resp.clientid is -1 until they are
+// in the game.  v2.75 counted the hit all the same, in front of the table.  And a
+// target_blaster is no player at all, so the first shot of one ended the server.  What such
+// a shot does is written where nobody reads it.
+p_acc_t *OSP_accuracyOf(const edict_t *ent)
+{
+    static p_acc_t  nobody;
+
+    if (!ent || !ent->client || ent->client->resp.clientid < 0 ||
+        ent->client->resp.clientid >= q_countof(p_acc))
+        return &nobody;
+    return &p_acc[ent->client->resp.clientid];
 }
 
 // gamex86.dll: 1002A625..1002A762

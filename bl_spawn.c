@@ -170,6 +170,8 @@ void BotDestroy(edict_t *bot)
     bot->client = &game.clients[bot-g_edicts-1];
     //clear the gclient_t structure
     memset(bot->client, 0, sizeof(gclient_t));
+    //a shot of the bot's may still be in the air, and team 0 has nothing to do with it
+    bot->client->resp.team = 2;
     //NOTE: ClientDisconnect has counted the bots that are left.  This took one more off,
     //          and with only one left the game knew of none and let it stand still
     //free the library used by the bot

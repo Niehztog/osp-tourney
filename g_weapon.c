@@ -129,27 +129,27 @@ static void fire_lead(edict_t *self, vec3_t start, vec3_t aimdir, int damage, in
                 if (tr.ent->client) {
                     if (mod == MOD_SHOTGUN) {
                         if (sync_stat > 2)
-                            p_acc[self->client->resp.clientid].hits[ACC_SHOTGUN]++;
-                        p_acc[self->client->resp.clientid].given[ACC_SHOTGUN] += damage;
-                        p_acc[tr.ent->client->resp.clientid].taken[ACC_SHOTGUN] += damage;
+                            OSP_accuracyOf(self)->hits[ACC_SHOTGUN]++;
+                        OSP_accuracyOf(self)->given[ACC_SHOTGUN] += damage;
+                        OSP_accuracyOf(tr.ent)->taken[ACC_SHOTGUN] += damage;
                     } else if (mod == MOD_SSHOTGUN) {
                         if (sync_stat > 2)
-                            p_acc[self->client->resp.clientid].hits[ACC_SSHOTGUN]++;
-                        p_acc[self->client->resp.clientid].given[ACC_SSHOTGUN] += damage;
-                        p_acc[tr.ent->client->resp.clientid].taken[ACC_SSHOTGUN] += damage;
+                            OSP_accuracyOf(self)->hits[ACC_SSHOTGUN]++;
+                        OSP_accuracyOf(self)->given[ACC_SSHOTGUN] += damage;
+                        OSP_accuracyOf(tr.ent)->taken[ACC_SSHOTGUN] += damage;
                     } else if (mod == MOD_MACHINEGUN) {
                         if (sync_stat > 2)
-                            p_acc[self->client->resp.clientid].hits[ACC_MACHINEGUN]++;
-                        p_acc[self->client->resp.clientid].given[ACC_MACHINEGUN] += damage;
-                        p_acc[tr.ent->client->resp.clientid].taken[ACC_MACHINEGUN] += damage;
+                            OSP_accuracyOf(self)->hits[ACC_MACHINEGUN]++;
+                        OSP_accuracyOf(self)->given[ACC_MACHINEGUN] += damage;
+                        OSP_accuracyOf(tr.ent)->taken[ACC_MACHINEGUN] += damage;
                     } else if (mod == MOD_CHAINGUN) {
                         if (sync_stat > 2)
-                            p_acc[self->client->resp.clientid].hits[ACC_CHAINGUN]++;
-                        p_acc[self->client->resp.clientid].given[ACC_CHAINGUN] += damage;
-                        p_acc[tr.ent->client->resp.clientid].taken[ACC_CHAINGUN] += damage;
+                            OSP_accuracyOf(self)->hits[ACC_CHAINGUN]++;
+                        OSP_accuracyOf(self)->given[ACC_CHAINGUN] += damage;
+                        OSP_accuracyOf(tr.ent)->taken[ACC_CHAINGUN] += damage;
                     }
-                    p_acc[self->client->resp.clientid].dgiven += damage;
-                    p_acc[tr.ent->client->resp.clientid].dtaken += damage;
+                    OSP_accuracyOf(self)->dgiven += damage;
+                    OSP_accuracyOf(tr.ent)->dtaken += damage;
                 }
             } else {
                 if (strncmp(tr.surface->name, "sky", 3) != 0) {
@@ -253,20 +253,20 @@ void blaster_touch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *s
         if (self->spawnflags & 1) {
             mod = MOD_HYPERBLASTER;
             if ((sync_stat > 2) && other->client) {
-                p_acc[self->owner->client->resp.clientid].hits[ACC_HYPERBLASTER]++;
-                p_acc[self->owner->client->resp.clientid].given[ACC_HYPERBLASTER] += self->dmg;
-                p_acc[self->owner->client->resp.clientid].dgiven += self->dmg;
-                p_acc[other->client->resp.clientid].dtaken += self->dmg;
-                p_acc[other->client->resp.clientid].taken[ACC_HYPERBLASTER] += self->dmg;
+                OSP_accuracyOf(self->owner)->hits[ACC_HYPERBLASTER]++;
+                OSP_accuracyOf(self->owner)->given[ACC_HYPERBLASTER] += self->dmg;
+                OSP_accuracyOf(self->owner)->dgiven += self->dmg;
+                OSP_accuracyOf(other)->dtaken += self->dmg;
+                OSP_accuracyOf(other)->taken[ACC_HYPERBLASTER] += self->dmg;
             }
         } else {
             mod = MOD_BLASTER;
             if ((sync_stat > 2) && other->client) {
-                p_acc[self->owner->client->resp.clientid].hits[ACC_BLASTER]++;
-                p_acc[self->owner->client->resp.clientid].given[ACC_BLASTER] += self->dmg;
-                p_acc[self->owner->client->resp.clientid].dgiven += self->dmg;
-                p_acc[other->client->resp.clientid].dtaken += self->dmg;
-                p_acc[other->client->resp.clientid].taken[ACC_BLASTER] += self->dmg;
+                OSP_accuracyOf(self->owner)->hits[ACC_BLASTER]++;
+                OSP_accuracyOf(self->owner)->given[ACC_BLASTER] += self->dmg;
+                OSP_accuracyOf(self->owner)->dgiven += self->dmg;
+                OSP_accuracyOf(other)->dtaken += self->dmg;
+                OSP_accuracyOf(other)->taken[ACC_BLASTER] += self->dmg;
             }
         }
         T_Damage(other, self, self->owner, self->velocity, self->s.origin, normal, self->dmg, 1, DAMAGE_ENERGY, mod);
@@ -319,10 +319,10 @@ void fire_blaster(edict_t *self, vec3_t start, vec3_t dir, int damage, int speed
     if (vhyper) {
         bolt->spawnflags = 1;
         if (sync_stat > 2)
-            p_acc[self->client->resp.clientid].shots[ACC_HYPERBLASTER]++;
+            OSP_accuracyOf(self)->shots[ACC_HYPERBLASTER]++;
     } else {
         if (sync_stat > 2)
-            p_acc[self->client->resp.clientid].shots[ACC_BLASTER]++;
+            OSP_accuracyOf(self)->shots[ACC_BLASTER]++;
     }
     gi.linkentity(bolt);
 
@@ -370,20 +370,20 @@ void Grenade_Explode(edict_t *ent)
         if (ent->spawnflags & 1) {
             mod = MOD_HANDGRENADE;
             if (ent->enemy != ent->owner && ent->enemy->client) {
-                p_acc[ent->owner->client->resp.clientid].hits[ACC_GRENADE]++;
-                p_acc[ent->owner->client->resp.clientid].given[ACC_GRENADE] += (int)points;
-                p_acc[ent->owner->client->resp.clientid].dgiven += (int)points;
-                p_acc[ent->enemy->client->resp.clientid].dtaken += (int)points;
-                p_acc[ent->enemy->client->resp.clientid].taken[ACC_GRENADE] += (int)points;
+                OSP_accuracyOf(ent->owner)->hits[ACC_GRENADE]++;
+                OSP_accuracyOf(ent->owner)->given[ACC_GRENADE] += (int)points;
+                OSP_accuracyOf(ent->owner)->dgiven += (int)points;
+                OSP_accuracyOf(ent->enemy)->dtaken += (int)points;
+                OSP_accuracyOf(ent->enemy)->taken[ACC_GRENADE] += (int)points;
             }
         } else {
             mod = MOD_GRENADE;
             if (ent->enemy != ent->owner && ent->enemy->client) {
-                p_acc[ent->owner->client->resp.clientid].hits[ACC_GRENADELAUNCHER]++;
-                p_acc[ent->owner->client->resp.clientid].given[ACC_GRENADELAUNCHER] += (int)points;
-                p_acc[ent->owner->client->resp.clientid].dgiven += (int)points;
-                p_acc[ent->enemy->client->resp.clientid].dtaken += (int)points;
-                p_acc[ent->enemy->client->resp.clientid].taken[ACC_GRENADELAUNCHER] += (int)points;
+                OSP_accuracyOf(ent->owner)->hits[ACC_GRENADELAUNCHER]++;
+                OSP_accuracyOf(ent->owner)->given[ACC_GRENADELAUNCHER] += (int)points;
+                OSP_accuracyOf(ent->owner)->dgiven += (int)points;
+                OSP_accuracyOf(ent->enemy)->dtaken += (int)points;
+                OSP_accuracyOf(ent->enemy)->taken[ACC_GRENADELAUNCHER] += (int)points;
             }
         }
         T_Damage(ent->enemy, ent, ent->owner, dir, ent->s.origin, vec3_origin, (int)points, (int)points, DAMAGE_RADIUS, mod);
@@ -480,7 +480,7 @@ void fire_grenade(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int sp
     grenade->classname = "grenade";
 
     if (sync_stat > 2)
-        p_acc[self->client->resp.clientid].shots[ACC_GRENADELAUNCHER]++;
+        OSP_accuracyOf(self)->shots[ACC_GRENADELAUNCHER]++;
 
     gi.linkentity(grenade);
 }
@@ -533,7 +533,7 @@ void fire_grenade2(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int s
     }
 
     if (sync_stat > 2)
-        p_acc[self->client->resp.clientid].shots[ACC_GRENADE]++;
+        OSP_accuracyOf(self)->shots[ACC_GRENADE]++;
 }
 
 /*
@@ -566,11 +566,11 @@ void rocket_touch(edict_t *ent, edict_t *other, cplane_t *plane, csurface_t *sur
     if (other->takedamage) {
         T_Damage(other, ent, ent->owner, ent->velocity, ent->s.origin, plane ? plane->normal : NULL, ent->dmg, 0, 0, MOD_ROCKET);
         if ((other != ent->owner) && other->client) {
-            p_acc[ent->owner->client->resp.clientid].hits[ACC_ROCKET]++;
-            p_acc[ent->owner->client->resp.clientid].given[ACC_ROCKET] += ent->dmg;
-            p_acc[ent->owner->client->resp.clientid].dgiven += ent->dmg;
-            p_acc[other->client->resp.clientid].dtaken += ent->dmg;
-            p_acc[other->client->resp.clientid].taken[ACC_ROCKET] += ent->dmg;
+            OSP_accuracyOf(ent->owner)->hits[ACC_ROCKET]++;
+            OSP_accuracyOf(ent->owner)->given[ACC_ROCKET] += ent->dmg;
+            OSP_accuracyOf(ent->owner)->dgiven += ent->dmg;
+            OSP_accuracyOf(other)->dtaken += ent->dmg;
+            OSP_accuracyOf(other)->taken[ACC_ROCKET] += ent->dmg;
         }
     }
 
@@ -619,7 +619,7 @@ void fire_rocket(edict_t *self, vec3_t start, vec3_t dir, int damage, int speed,
         check_dodge(self, rocket->s.origin, dir, speed);
 
     if (sync_stat > 2)
-        p_acc[self->client->resp.clientid].shots[ACC_ROCKET]++;
+        OSP_accuracyOf(self)->shots[ACC_ROCKET]++;
 
     gi.linkentity(rocket);
 }
@@ -665,11 +665,11 @@ void fire_rail(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick)
                 T_Damage(tr.ent, self, self, aimdir, tr.endpos, tr.plane.normal, damage, kick, 0, MOD_RAILGUN);
                 if (tr.ent->client) {
                     if (sync_stat > 2)
-                        p_acc[self->client->resp.clientid].hits[ACC_RAILGUN]++;
-                    p_acc[self->client->resp.clientid].dgiven += damage;
-                    p_acc[self->client->resp.clientid].given[ACC_RAILGUN] += damage;
-                    p_acc[tr.ent->client->resp.clientid].dtaken += damage;
-                    p_acc[tr.ent->client->resp.clientid].taken[ACC_RAILGUN] += damage;
+                        OSP_accuracyOf(self)->hits[ACC_RAILGUN]++;
+                    OSP_accuracyOf(self)->dgiven += damage;
+                    OSP_accuracyOf(self)->given[ACC_RAILGUN] += damage;
+                    OSP_accuracyOf(tr.ent)->dtaken += damage;
+                    OSP_accuracyOf(tr.ent)->taken[ACC_RAILGUN] += damage;
                 }
             }
         }
@@ -697,7 +697,7 @@ void fire_rail(edict_t *self, vec3_t start, vec3_t aimdir, int damage, int kick)
         PlayerNoise(self, tr.endpos, PNOISE_IMPACT);
 
     if (sync_stat > 2)
-        p_acc[self->client->resp.clientid].shots[ACC_RAILGUN]++;
+        OSP_accuracyOf(self)->shots[ACC_RAILGUN]++;
 }
 
 /*
@@ -770,10 +770,10 @@ void bfg_touch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *surf)
     if (other->takedamage) {
         T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane ? plane->normal : NULL, damage, 0, 0, MOD_BFG_BLAST);
         if (other->client && self->owner->client) {
-            p_acc[self->owner->client->resp.clientid].dgiven += damage;
-            p_acc[self->owner->client->resp.clientid].given[ACC_BFG] += damage;
-            p_acc[other->client->resp.clientid].dtaken += damage;
-            p_acc[other->client->resp.clientid].taken[ACC_BFG] += damage;
+            OSP_accuracyOf(self->owner)->dgiven += damage;
+            OSP_accuracyOf(self->owner)->given[ACC_BFG] += damage;
+            OSP_accuracyOf(other)->dtaken += damage;
+            OSP_accuracyOf(other)->taken[ACC_BFG] += damage;
         }
     }
     T_RadiusDamage(self, self->owner, damage, other, 100, MOD_BFG_BLAST);
@@ -844,10 +844,10 @@ void bfg_think(edict_t *self)
             if ((tr.ent->takedamage) && !(tr.ent->flags & FL_IMMUNE_LASER) && (tr.ent != self->owner)) {
                 T_Damage(tr.ent, self, self->owner, dir, tr.endpos, vec3_origin, dmg, 1, DAMAGE_ENERGY, MOD_BFG_LASER);
                 if (self->owner->client && tr.ent->client) {
-                    p_acc[self->owner->client->resp.clientid].dgiven += dmg;
-                    p_acc[self->owner->client->resp.clientid].given[ACC_BFG] += dmg;
-                    p_acc[tr.ent->client->resp.clientid].dtaken += dmg;
-                    p_acc[tr.ent->client->resp.clientid].taken[ACC_BFG] += dmg;
+                    OSP_accuracyOf(self->owner)->dgiven += dmg;
+                    OSP_accuracyOf(self->owner)->given[ACC_BFG] += dmg;
+                    OSP_accuracyOf(tr.ent)->dtaken += dmg;
+                    OSP_accuracyOf(tr.ent)->taken[ACC_BFG] += dmg;
                 }
             }
 

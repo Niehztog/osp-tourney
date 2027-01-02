@@ -446,6 +446,15 @@ here, and so is everything the audit it asked for turned up afterwards.
   one a player has 64 stats, not 32, so it looked for every item 16 places further on in
   the inventory. `botlib.h` spells both out as the library has them now, and the build
   stops if a size is not the library's.
+* Whoever fired a shot may be gone when it kills, and `ClientObituary` told them of the
+  kill all the same. Once a bot has been taken out the server has no client in its
+  place, and Yamagi Quake II ended with a fatal error; Q2PRO ignores such a message. A
+  trigger that shows its message a moment later did the same. `Bot_cprintf` and
+  `Bot_centerprintf` send nothing to a place where nobody is. In a team match the kill
+  counted for a team, too. Somebody who had left theirs, or who only watched by then,
+  has number 2, which is past the end of `teams[]`, and everybody who watched read a
+  score in place of the game's name. A bot that was gone had number 0, so the first team
+  got a point or lost one. Such a kill counts for no team now.
 * Somebody who declined the invitation to a locked team could still get onto it, in the
   same ways as somebody whom `kickplayer` had taken off. To `OSP_readdTeamMember` the
   team that invites is the one they have been on, and it stayed that after they had said
@@ -495,6 +504,13 @@ here, and so is everything the audit it asked for turned up afterwards.
   bot's, with a skin indexed by the client loop counter rather than by the
   team — walking off the end of `teams[]` for every client past the second.
 
+* A rocket or a grenade could hit when its owner had dropped out and somebody was
+  loading in their place. The hit was counted under client number -1 then, in front of
+  `p_acc[]`: with a quick `reconnect` anybody could write there. And a
+  `target_blaster`, which is no player at all, ended the server with its first shot.
+  Every weapon asks `OSP_accuracyOf` now, and what such a shot does counts for nobody.
+* `oldstats` listed everybody who had ever been in a match on that server, and wrote
+  the fifth and the sixth name as one word.
 * `r_banaddr ""` threw everybody off the server, the referee included, because every
   address begins with nothing. `r_unbanaddr ""` took every ban off the list that had only a
   name. And `r_banaddr 1.2.3.4` threw out 1.2.3.40 as well, which could connect again.

@@ -519,24 +519,24 @@ void T_RadiusDamage(edict_t *inflictor, edict_t *attacker, float damage, edict_t
                 T_Damage(ent, inflictor, attacker, dir, inflictor->s.origin, vec3_origin, (int)points, (int)points, DAMAGE_RADIUS, mod);
                 if (ent->client && attacker->client && (ent != attacker) && (sync_stat > 2)) {
                     if (mod == MOD_R_SPLASH) {
-                        p_acc[attacker->client->resp.clientid].hits[ACC_ROCKET]++;
-                        p_acc[attacker->client->resp.clientid].given[ACC_ROCKET] += (int)points;
-                        p_acc[ent->client->resp.clientid].taken[ACC_ROCKET] += (int)points;
+                        OSP_accuracyOf(attacker)->hits[ACC_ROCKET]++;
+                        OSP_accuracyOf(attacker)->given[ACC_ROCKET] += (int)points;
+                        OSP_accuracyOf(ent)->taken[ACC_ROCKET] += (int)points;
                     } else if (mod == MOD_G_SPLASH) {
-                        p_acc[attacker->client->resp.clientid].hits[ACC_GRENADELAUNCHER]++;
-                        p_acc[attacker->client->resp.clientid].given[ACC_GRENADELAUNCHER] += (int)points;
-                        p_acc[ent->client->resp.clientid].taken[ACC_GRENADELAUNCHER] += (int)points;
+                        OSP_accuracyOf(attacker)->hits[ACC_GRENADELAUNCHER]++;
+                        OSP_accuracyOf(attacker)->given[ACC_GRENADELAUNCHER] += (int)points;
+                        OSP_accuracyOf(ent)->taken[ACC_GRENADELAUNCHER] += (int)points;
                     } else if (mod == MOD_HG_SPLASH) {
-                        p_acc[attacker->client->resp.clientid].hits[ACC_GRENADE]++;
-                        p_acc[attacker->client->resp.clientid].given[ACC_GRENADE] += (int)points;
-                        p_acc[ent->client->resp.clientid].taken[ACC_GRENADE] += (int)points;
+                        OSP_accuracyOf(attacker)->hits[ACC_GRENADE]++;
+                        OSP_accuracyOf(attacker)->given[ACC_GRENADE] += (int)points;
+                        OSP_accuracyOf(ent)->taken[ACC_GRENADE] += (int)points;
                     } else if (mod == MOD_BFG_BLAST) {
-                        p_acc[attacker->client->resp.clientid].hits[ACC_BFG]++;
-                        p_acc[attacker->client->resp.clientid].given[ACC_BFG] += (int)points;
-                        p_acc[ent->client->resp.clientid].taken[ACC_BFG] += (int)points;
+                        OSP_accuracyOf(attacker)->hits[ACC_BFG]++;
+                        OSP_accuracyOf(attacker)->given[ACC_BFG] += (int)points;
+                        OSP_accuracyOf(ent)->taken[ACC_BFG] += (int)points;
                     }
-                    p_acc[attacker->client->resp.clientid].dgiven += (int)points;
-                    p_acc[ent->client->resp.clientid].dtaken += (int)points;
+                    OSP_accuracyOf(attacker)->dgiven += (int)points;
+                    OSP_accuracyOf(ent)->dtaken += (int)points;
                 }
             }
         }

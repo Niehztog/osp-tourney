@@ -961,7 +961,7 @@ static void Machinegun_Fire(edict_t *ent)
     fire_bullet(ent, start, forward, damage, kick, DEFAULT_BULLET_HSPREAD, DEFAULT_BULLET_VSPREAD, MOD_MACHINEGUN);
 
     if (sync_stat > 2)
-        p_acc[ent->client->resp.clientid].shots[ACC_MACHINEGUN] += 1;
+        OSP_accuracyOf(ent)->shots[ACC_MACHINEGUN] += 1;
 
     gi.WriteByte(svc_muzzleflash);
     gi.WriteShort(ent - g_edicts);
@@ -1081,7 +1081,7 @@ static void Chaingun_Fire(edict_t *ent)
         fire_bullet(ent, start, forward, damage, kick, DEFAULT_BULLET_HSPREAD, DEFAULT_BULLET_VSPREAD, MOD_CHAINGUN);
 
         if (sync_stat > 2)
-            p_acc[ent->client->resp.clientid].shots[ACC_CHAINGUN] += 1;
+            OSP_accuracyOf(ent)->shots[ACC_CHAINGUN] += 1;
     }
 
     // send muzzle flash
@@ -1145,7 +1145,7 @@ static void weapon_shotgun_fire(edict_t *ent)
     fire_shotgun(ent, start, forward, damage, kick, 500, 500, DEFAULT_DEATHMATCH_SHOTGUN_COUNT, MOD_SHOTGUN);
 
     if (sync_stat > 2)
-        p_acc[ent->client->resp.clientid].shots[ACC_SHOTGUN] += DEFAULT_DEATHMATCH_SHOTGUN_COUNT;
+        OSP_accuracyOf(ent)->shots[ACC_SHOTGUN] += DEFAULT_DEATHMATCH_SHOTGUN_COUNT;
 
     // send muzzle flash
     gi.WriteByte(svc_muzzleflash);
@@ -1204,7 +1204,7 @@ static void weapon_supershotgun_fire(edict_t *ent)
     fire_shotgun(ent, start, forward, damage, kick, DEFAULT_SHOTGUN_HSPREAD, DEFAULT_SHOTGUN_VSPREAD, DEFAULT_SSHOTGUN_COUNT / 2, MOD_SSHOTGUN);
 
     if (sync_stat > 2)
-        p_acc[ent->client->resp.clientid].shots[ACC_SSHOTGUN] += DEFAULT_SSHOTGUN_COUNT;
+        OSP_accuracyOf(ent)->shots[ACC_SSHOTGUN] += DEFAULT_SSHOTGUN_COUNT;
 
     // send muzzle flash
     gi.WriteByte(svc_muzzleflash);
