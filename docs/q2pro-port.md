@@ -305,6 +305,26 @@ here, and so is everything the audit it asked for turned up afterwards.
   when no client was in first place.
 * `OSP_specbot_vote` accepted a bot index equal to the list length, walked one
   past the end and dereferenced NULL.
+* `OSP_1v1Remove` wrote `p_order[-1]` when the queue was empty. It also
+  shortened the queue for a client who was never in it. Q2PRO reports a client
+  that drops while connecting (`GMF_WANT_ALL_DISCONNECTS`), so each of those
+  cost the last player in line their place, and with only two duellists
+  connected that was one of the two.
+* `OSP_1v1AllowJoin` took players off their team in the middle of a duel, and
+  everything scored for them after that went to `teams[2]`. The two places at
+  the head of the queue each have a time limit for joining, which has to stop
+  once the player is in the game. It did not for a duellist who had entered
+  while alone on the server, or who had moved up since: the next player to ask
+  for a turn started the clock, and by asking again after `team_nextuptime`
+  seconds got into a running duel. Whether a place is taken is now read from the
+  player. A time limit also moves up the queue with its player instead of
+  staying behind for the next one.
+* Whoever lost their connection while the next level loaded stayed in that queue
+  on a server that does not say so (Yamagi Quake II). `OSP_1v1QueueCheck` takes
+  them out after half a minute, but it counted from where the last level had
+  ended, and never looked at the first in line, nor at somebody who had just
+  played: a duellist who was gone held up everybody for `team_nextuptime` seconds
+  whenever their turn came round again. `queue` had them as "[Playing]", too.
 * With `client_recover 1`, a player who dropped out of a team match and came
   back after somebody had taken their place played on without a team.
   `ClientBegin` ignored that `OSP_readdTeamMember` had turned them down, and
@@ -540,14 +560,12 @@ here, and so is everything the audit it asked for turned up afterwards.
   logs had them leave it, and in regular DM they came back into the game with the score
   from the level before. If they changed their name while they loaded, a place in the next
   duel had it, although they had not asked for one.
-* `OSP_1v1Remove` wrote `p_order[-1]` when the queue was empty.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
 * `OSP_showScores` and the three team scoreboards in `osp_teams.c` capped
   their page with `>` where the terminating NUL needs `>=`.
 * `OSP_showScores` dereferenced `chase_target` in three arms without testing
   it; the fourth arm tests it, which is how the omission shows.
-* `OSP_1v1QueueCheck` read `->client->resp` before testing `->client`.
 * `teams[]` has two entries and `resp.team` is 2 for a client on no team;
   `p_camera.c`, `g_chase.c`, `g_combat.c`, `osp_hook.c`, `osp_menus.c` and
   `ClientUserinfoChanged` all indexed it without checking. There is one
@@ -608,6 +626,8 @@ here, and so is everything the audit it asked for turned up afterwards.
 * `r_kick 3vil` was for whoever had number 3 if nobody had that name, and a name in quotes
   was never found by `r_kick`, `r_ban`, `invite`, `kickplayer` and the others that take
   everything behind them as the name.
+* The waiting line of 1v1 had room for 25. Whoever connected when it was full was not in it
+  then or later, however short it became.
 * A name in `players.txt` that is reserved for an address was for anybody who claimed to
   have it. The server writes the address of a client into its userinfo when it connects,
   but v2.75 also read it there when somebody changed their name, and then the userinfo is

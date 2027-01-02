@@ -105,10 +105,10 @@ otherwise addressed on this branch:
   the real bot flags instead.
 - The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.
 - `ClientUserinfoChanged` range-tests the team index before it renames a 1v1
-  slot. A duellist the queue took off their team while still playing has index 2,
-  and the rename wrote their name past the end of `teams[]`.
-- A player who came back to a full team (`client_recover 1`) played on without one, and
-  what they scored was written past the end of `teams[]`. They are an observer now.
+  slot. A duellist without a team has index 2, and the rename wrote their name
+  past the end of `teams[]`. The 1v1 queue could take a duellist's team away in
+  the middle of a duel; it no longer does. A player who came back to a full
+  team (`client_recover 1`) played on without one, and is an observer now.
 
 ---
 

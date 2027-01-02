@@ -312,7 +312,7 @@ bool BotMoveToFreeClientEdict(edict_t *bot)
         if (game.clients[i].chase_target == bot) game.clients[i].chase_target = newcl;
         if (game.clients[i].osp_t03c == bot) game.clients[i].osp_t03c = newcl;
     } //end for
-    for (i = 0; i < p_order[25]; i++)
+    for (i = 0; i < p_ordered; i++)
     {
         if (p_order[i] == oldnum) p_order[i] = newnum;
     } //end for

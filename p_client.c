@@ -1689,8 +1689,8 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
         // A duellist's slot follows their name, filtered the way OSP_1v1Team
         // filters it: Info_Validate passes '$', and whoever joins the slot by
         // name has it stuffed into their console.  The range test is for a
-        // duellist with no slot -- the queue (OSP_1v1Remove) can take someone
-        // off their team while they are still playing, which leaves tnum at 2.
+        // tnum of 2, no team: the queue used to leave a duellist playing like
+        // that (see OSP_1v1AllowJoin).
         if (m_mode == 3 && (unsigned)tnum < 2 &&
             ent->client->resp.entered == ENTERED_ENTERED &&
             !ent->client->resp.osp_r210 && !level.intermission_framenum) {

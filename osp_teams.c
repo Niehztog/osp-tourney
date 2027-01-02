@@ -414,10 +414,11 @@ bool OSP_1v1Team(edict_t *ent)
     return true;
 }
 
-// The 1v1 waiting line. p_order[] is one 112-byte symbol used as four things:
-// [0..24] the queue of client numbers, [25] how many are in it, and[26]/[27]
-// a "claim your slot by this framenum" deadline for the two players at the
-// head of it. A slot whose deadline passes is dropped back into the queue.
+// The 1v1 waiting line: p_order[] has the client numbers, p_ordered is how many there are,
+// and p_claim[] a "claim your slot by this framenum" deadline for the two players at the
+// head of it, -1 once they have. A head whose deadline passes is moved to the
+// back of the queue.  There is room for everybody.  In v2.75 there was for 25, and whoever
+// came after them never got into the line, however short it became.
 // gamex86.dll: 10038418..1003864F
 // gamei386.so: 00064C04..00064EA1
 bool OSP_1v1AllowJoin(edict_t *ent)
@@ -427,24 +428,39 @@ bool OSP_1v1AllowJoin(edict_t *ent)
 
     OSP_1v1QueueCheck();
 
-    if (p_order[25] < 2 || !(int)team_nextuptime->value)
+    if (p_ordered < 2 || !(int)team_nextuptime->value)
         return true;
 
-    if (p_order[27] > 0 && p_order[27] < level.framenum)
+    // A head has claimed their slot while they are in the game, and only then.
+    // Setting -1 below is not enough to know that: a duellist who entered while
+    // the line was shorter than two never got one, so their deadline ran out in
+    // the middle of their duel and took them off their team, and a head whose
+    // join then failed kept theirs for good. `inuse` because `entered` outlives
+    // a map change, and a duellist may never finish loading the next one.
+    for (i = 0; i < 2; i++) {
+        edict_t *head = &g_edicts[p_order[i] + 1];
+
+        if (head->inuse && head->client->resp.entered == ENTERED_ENTERED)
+            p_claim[i] = -1;
+        else if (p_claim[i] < 0)
+            p_claim[i] = 0;
+    }
+
+    if (p_claim[1] > 0 && p_claim[1] < level.framenum)
         OSP_1v1Remove(&g_edicts[p_order[1] + 1], 0);
-    if (p_order[26] > 0 && p_order[26] < level.framenum)
+    if (p_claim[0] > 0 && p_claim[0] < level.framenum)
         OSP_1v1Remove(&g_edicts[p_order[0] + 1], 0);
 
     if (ent - g_edicts - 1 == p_order[0]) {
-        p_order[26] = -1;
+        p_claim[0] = -1;
         return true;
     }
     if (ent - g_edicts - 1 == p_order[1]) {
-        p_order[27] = -1;
+        p_claim[1] = -1;
         return true;
     }
 
-    for (i = 0; i < p_order[25]; i++)
+    for (i = 0; i < p_ordered; i++)
         if (ent - g_edicts - 1 == p_order[i])
             break;
 
@@ -452,15 +468,15 @@ bool OSP_1v1AllowJoin(edict_t *ent)
     gi.cprintf(ent, PRINT_HIGH, "%d players are ahead of you in line.\n", i);
 
     until = -1;
-    if (!p_order[27])
-        p_order[27] = until = level.framenum + (int)team_nextuptime->value * 10;
-    else if (p_order[27] > 0)
-        until = p_order[27];
+    if (!p_claim[1])
+        p_claim[1] = until = level.framenum + (int)team_nextuptime->value * 10;
+    else if (p_claim[1] > 0)
+        until = p_claim[1];
 
-    if (!p_order[26])
-        p_order[26] = until = level.framenum + (int)team_nextuptime->value * 10;
-    else if (p_order[26] > 0 && p_order[26] < until)
-        until = p_order[26];
+    if (!p_claim[0])
+        p_claim[0] = until = level.framenum + (int)team_nextuptime->value * 10;
+    else if (p_claim[0] > 0 && p_claim[0] < until)
+        until = p_claim[0];
 
     if (until >= 0 && i == 2)
         gi.cprintf(ent, PRINT_HIGH,
@@ -478,18 +494,35 @@ void OSP_1v1Add(edict_t *ent)
 {
     int         i;
 
-    if (m_mode != 3 || p_order[25] >= 25 || !(int)team_nextuptime->value ||
+    if (m_mode != 3 || p_ordered >= q_countof(p_order) || !(int)team_nextuptime->value ||
         ent->osp_e39c == 1)     // a referee never plays
         return;
 
-    i = p_order[25]++;
+    i = p_ordered++;
     if (i > 1 && ent->client->resp.team != 2) {
         for (; i > 1; i--)
             p_order[i] = p_order[i - 1];
-        p_order[27] = 0;        // was for whoever had moved up
+        p_claim[1] = 0;        // was for whoever had moved up
     }
     p_order[i] = ent - g_edicts - 1;
     OSP_1v1QueueCheck();
+}
+
+// Take whoever has this place out of the line.  The deadlines move up with the
+// players.  Left where they were, the second head's ran out on whoever took
+// their place.
+static void OSP_1v1Drop(int place)
+{
+    int         i;
+
+    if (place == 0)
+        p_claim[0] = p_claim[1];
+    if (place < 2)
+        p_claim[1] = 0;
+
+    p_ordered--;
+    for (i = place; i < p_ordered; i++)
+        p_order[i] = p_order[i + 1];
 }
 
 // mode 1 drops the client out of the queue entirely; anything else moves them
@@ -499,26 +532,22 @@ void OSP_1v1Add(edict_t *ent)
 void OSP_1v1Remove(edict_t *ent, int mode)
 {
     int         i;
-    int         j;
 
     if (!(int)team_nextuptime->value)
         return;
 
-    for (i = 0; i < p_order[25]; i++) {
+    for (i = 0; i < p_ordered; i++) {
         if (p_order[i] == ent - g_edicts - 1) {
-            if (!i || !(i - 1))
-                p_order[26 + i] = 0;
-            for (j = i; j < p_order[25] - 1; j++)
-                p_order[j] = p_order[j + 1];
+            OSP_1v1Drop(i);
             break;
         }
     }
 
-    if (mode == 1) {
-        if (p_order[25] > 0)
-            p_order[25]--;
-    } else if (p_order[25] > 0)
-        p_order[p_order[25] - 1] = ent - g_edicts - 1;
+    // The line is shortened above, where someone is taken out of it, and not
+    // here: a client who drops while connecting was never in it, and it was the
+    // last player in line who lost their place.
+    if (mode != 1 && p_ordered < q_countof(p_order))
+        p_order[p_ordered++] = ent - g_edicts - 1;
 
     if (!mode)
         ent->client->resp.team = 2;
@@ -527,36 +556,34 @@ void OSP_1v1Remove(edict_t *ent, int mode)
 }
 
 // Compact the queue: drop any entry that duplicates one ahead of it, and any
-// whose client has gone away -- gone meaning not in the game, and either the
-// edict is free and we are more than 30 seconds into the level, or the client
-// slot is null, or the client is no longer connected.
+// whose client has gone away.  Somebody who is still loading keeps their place,
+// for half a minute if the server does not say when they give up.  v2.75 meant
+// that too, but it counted from where the last level had ended, and it never
+// looked at the first in line, nor at a duellist: one who had left during the
+// level change came to the head of the line again and again.
 // gamex86.dll: 100387B6..10038920
 // gamei386.so: 00065088..000651A8
 void OSP_1v1QueueCheck(void)
 {
+    edict_t     *queued;
+    bool        drop;
     int         i;
     int         j;
-    int         k;
 
     if (!(int)team_nextuptime->value)
         return;
 
-    for (i = 0; i < p_order[25]; i++) {
-        for (j = 0; j < i; j++) {
-            edict_t *queued = &g_edicts[p_order[i] + 1];
+    for (i = 0; i < p_ordered; i++) {
+        queued = &g_edicts[p_order[i] + 1];
+        drop = !queued->client->pers.connected ||
+               (!queued->inuse &&
+                queued->client->resp.osp_load_frames >= 30 * BASE_FRAMERATE);
+        for (j = 0; j < i; j++)
+            if (p_order[i] == p_order[j])
+                drop = true;
 
-            if (!(p_order[i] == p_order[j] || !queued->client ||
-                  (queued->client->resp.entered != ENTERED_ENTERED &&
-                   ((!queued->inuse && level.framenum - level_start >= 300) ||
-                    !queued->client->pers.connected))))
-                continue;
-
-            for (k = i; k < p_order[25] - 1; k++)
-                p_order[k] = p_order[k + 1];
-            i--;
-            p_order[25]--;
-            break;
-        }
+        if (drop)
+            OSP_1v1Drop(i--);
     }
 }
 
@@ -1774,7 +1801,7 @@ void OSP_kickplayer_cmd(edict_t *ent)
 
 // `queue` -- print the 1v1 waiting line. The two slots at the head of it also
 // get their claim deadline seeded here if it has not been set yet, which is
-// why a read-only-looking command writes p_order[26]/[27].
+// why a read-only-looking command writes p_claim[].
 // gamex86.dll: 1003B6BC..1003B926
 // gamei386.so: 000684E0..000687D4
 void OSP_1v1queue_cmd(edict_t *ent)
@@ -1788,9 +1815,11 @@ void OSP_1v1queue_cmd(edict_t *ent)
         return;
     }
 
+    OSP_1v1QueueCheck();
+
     gi.cprintf(ent, PRINT_HIGH, "\nCurrent 1v1 queue:\n------------------\n");
 
-    for (t = 0; t < p_order[25]; t++) {
+    for (t = 0; t < p_ordered; t++) {
         edict_t *queued = &g_edicts[p_order[t] + 1];
 
         if (!queued->client)
@@ -1802,25 +1831,26 @@ void OSP_1v1queue_cmd(edict_t *ent)
             Q_strlcpy(tmp, queued->client->pers.netname, sizeof(tmp));
 
         if (t < 2) {
-            if (queued->client->resp.entered == ENTERED_ENTERED)
+            // who is still loading has `entered` from the last level
+            if (queued->inuse && queued->client->resp.entered == ENTERED_ENTERED)
                 Q_strlcat(tmp, " [Playing]", sizeof(tmp));
             else {
-                if (!p_order[26 + t])
-                    p_order[26 + t] =
+                if (!p_claim[t])
+                    p_claim[t] =
                         level.framenum + (int)team_nextuptime->value * 10;
 
-                if (p_order[26 + t] > 0) {
-                    if (p_order[26 + t] < level.framenum)
+                if (p_claim[t] > 0) {
+                    if (p_claim[t] < level.framenum)
                         Q_strlcat(tmp, " [Not yet joined --> will give up slot]", sizeof(tmp));
                     else {
                         if (!queued->inuse)
                             Q_snprintf(scratch, sizeof(scratch),
                                     " [Connecting --> must join in %d sec]",
-                                    (p_order[26 + t] - level.framenum) / 10);
+                                    (p_claim[t] - level.framenum) / 10);
                         else
                             Q_snprintf(scratch, sizeof(scratch),
                                        " [Not yet joined --> must join in %d sec]",
-                                       (p_order[26 + t] - level.framenum) / 10);
+                                       (p_claim[t] - level.framenum) / 10);
                         Q_strlcat(tmp, scratch, sizeof(tmp));
                     }
                 } else

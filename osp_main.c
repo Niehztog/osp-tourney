@@ -119,7 +119,9 @@ cvar_t * resp_delay;
 cvar_t * max_health;
 cvar_t * match_mode;
 char    conf_file[2048];
-int p_order[28];
+int p_order[MAX_CLIENTS];   // the waiting line of 1v1, see OSP_1v1AllowJoin
+int p_ordered;
+int p_claim[2];
 cvar_t * team_idteam;
 cvar_t * bots_botfile;
 cvar_t * fast_maxpbound;
@@ -142,7 +144,6 @@ cvar_t * runes_min;
 cvar_t * weapon_have;
 cvar_t * armor_shard;
 cvar_t * match_endinfo;
-int level_start;
 int start_weap[11];
 cvar_t * team_nextuptime;
 cvar_t * referee_enable;
@@ -343,9 +344,9 @@ void OSP_gameInit(void)
     i = m_mode;
     m_mode = OSP_matchMode();
     if (m_mode != i)
-        p_order[25] = 0;
-    p_order[26] = 0;
-    p_order[27] = 0;
+        p_ordered = 0;
+    p_claim[0] = 0;
+    p_claim[1] = 0;
     match_type = gi.cvar("match_type", "RegularDM", CVAR_SERVERINFO);
     match_features = gi.cvar("match_info", "None", CVAR_SERVERINFO);
     match_latejoin = gi.cvar("match_latejoin", "2", 0);
@@ -756,7 +757,6 @@ void OSP_gameInit(void)
         gi.cvar_set("bots_minplayers", "0");
 
     OSP_setFeatures();
-    level_start = level.framenum;
 
     gi.dprintf("%s\n", "OSP Tourney DM v(2.75)");
     gi.dprintf("%s\n", "29 Mar 00");
@@ -801,8 +801,8 @@ void OSP_levelReset(void)
     OSP_clearClients();
     reconn_player[0] = 0;
     reconn_index = 2;
-    p_order[26] = 0;
-    p_order[27] = 0;
+    p_claim[0] = 0;
+    p_claim[1] = 0;
 
     if (m_mode > 1)
         OSP_teamReset();
@@ -826,7 +826,6 @@ void OSP_endClean(void)
     }
 
     OSP_levelReset();
-    level_start = level.framenum + 10;
     manual_map = 0;
 
     // Snapshot each player's accuracy for the end-of-match report before the
