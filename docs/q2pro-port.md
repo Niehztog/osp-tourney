@@ -1109,9 +1109,11 @@ accurately, and is worth reading for context; every finding in it that is a
 defect rather than a design decision is fixed here, and the two design decisions
 it lists that are not are called out above.
 
-That audit was source review, not testing: this tree has been built, its warning
-set measured, its stats log driven through a harness and its shared library
-loaded, but it has **not** been run against a live server with real clients.
+That audit was source review. Since then the tree has been run on dedicated servers
+of Q2PRO and Yamagi Quake II, with headless clients that did what the lists above
+describe, with the Gladiator bots, with Q2PRO's own client, and built with
+`-fsanitize=undefined` and `-fsanitize=address`. Most of the newer entries were seen to
+go wrong there first, and are fixed there now. It has **not** been on a public server with people on it.
 Treat it as materially safer than the reconstruction rather than as proven.
 Known-unchanged: the vanilla files keep their original behaviour except where
 Q2PRO changed them, and `shared_shared.c` is vendored verbatim.
