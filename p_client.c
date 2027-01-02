@@ -1539,9 +1539,6 @@ void ClientBegin(edict_t *ent)
             Q_strlcpy(p_acc[ent->client->resp.clientid].osp_a010,
                       ent->osp_e37c,
                       sizeof(p_acc[ent->client->resp.clientid].osp_a010));
-
-        ent->client->resp.osp_r2a8 = 1;
-        OSP_Stats_PlayerConnect(ent);
     } else {
         OSP_Stats_PlayerReconnect(ent);
 
@@ -1617,6 +1614,7 @@ The game can override any of the settings in place
 void ClientUserinfoChanged(edict_t *ent, char *userinfo)
 {
     char    newnick[16];
+    char    oldnick[16];
     char    *s;
     int     tnum;
     int     didskin;
@@ -1653,18 +1651,14 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
     else
         s = Info_ValueForKey(userinfo, "name");
 
-    if (ent->client->pers.netname[0]) {
-        Q_strlcpy(newnick, s, 16);
-        if (Q_stricmp(ent->client->pers.netname, newnick) &&
-            ent->client->resp.osp_r2a8) {
-            OSP_Stats_PlayerRename(ent, s);
-            sl_LogPlayerRename(&gi, ent->client->pers.netname, s, level.time);
-            if (server_log)
-                OSP_logAdminLog("Rename: %s -> %s", ent->client->pers.netname, s);
-        }
-    }
+    // A name has 15 characters, and one that is longer was taken for another one whenever
+    // that client changed anything.  And somebody has to be called something.
+    Q_strlcpy(newnick, s, sizeof(newnick));
+    if (COM_IsWhite(newnick))
+        Q_strlcpy(newnick, "unnamed", sizeof(newnick));
+    s = newnick;
 
-    if (Q_stricmp(ent->client->pers.netname, s)) {
+    if (strcmp(ent->client->pers.netname, s)) {
         char    buf[24];
 
         if ((int)client_infochange->value)
@@ -1673,12 +1667,20 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
         else
             ent->osp_infochange_framenum = 0;
 
+        Q_strlcpy(oldnick, ent->client->pers.netname, sizeof(oldnick));
         Q_strlcpy(ent->client->pers.netname, s,
                   sizeof(ent->client->pers.netname));
         if (ent->client->resp.clientid >= 0 &&
             ent->client->resp.clientid < q_countof(p_acc))
             Q_strlcpy(p_acc[ent->client->resp.clientid].netname, s,
                       sizeof(p_acc[ent->client->resp.clientid].netname));
+
+        if (oldnick[0] && ent->client->resp.osp_r2a8) {
+            OSP_Stats_PlayerRename(ent, oldnick);
+            sl_LogPlayerRename(&gi, oldnick, s, level.time);
+            if (server_log)
+                OSP_logAdminLog("Rename: %s -> %s", oldnick, s);
+        }
 
         for (i = 0; i < 16; i++)
             ent->client->pers.greenname[i] = 0;

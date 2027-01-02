@@ -219,9 +219,10 @@ mid-match, greppable, and readable by anything that can parse JSON. Player,
 team and map names come off the network or out of a config file, so everything
 outside printable ASCII is `\u`-escaped — tourney's "green" names are ordinary
 text with 0x80 added to every byte, and a stray quote in a player name cannot
-corrupt the file. No new libraries are linked in; the game still depends on
-nothing but libc and libm, and with `nglog.c` gone nothing in the tree calls
-`system()`, `gethostbyname()` or `ftime()` any more.
+corrupt the file. Everybody has one `connect` per level; ngLog had two. No new
+libraries are linked in; the game still depends on nothing but libc and libm,
+and with `nglog.c` gone nothing in the tree calls `system()`,
+`gethostbyname()` or `ftime()` any more.
 
 The Standard Log is otherwise untouched and still does what it did. It is not
 NetGames USA code — StdLog 1.2 is a different and unrelated format that merely
@@ -572,6 +573,11 @@ here, and so is everything the audit it asked for turned up afterwards.
   match brought the old one back, with whatever had been typed. `OSP_checkSync` ends it
   now like a vote whose time is up: the menu that shows it closes, and the statistics
   have it as failed.
+* On Q2PRO the high scores of the level that the server starts with got lost. Its
+  setting for the port is `net_port`, and `port` has the right number only once the
+  first level has been loaded. Until then the game asked for port 27910, read the scores
+  from that folder, and at the end of the level wrote them over those in the right one.
+  `OSP_serverPort` asks for `net_port` first. The logs have the right port, too.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
 * `OSP_showScores` and the three team scoreboards in `osp_teams.c` capped
@@ -726,6 +732,13 @@ here, and so is everything the audit it asked for turned up afterwards.
 * `observe`, `chasecam` and `autocam` with a menu open left the menu in memory until the
   end of the level, and whoever used them while watching got the time that they had watched
   added to the time that they had played.
+* The statistics had the old and the new name of a player the wrong way round. A name with
+  more than 15 characters was taken for a new one whenever that client changed anything,
+  and one that only differed in upper and lower case was not taken at all. Whoever had no
+  name, or one of spaces, was listed without one; they are "unnamed" now.
+* What a client sends gets into the administrator's log, such as a wrong password, and with
+  a line break in it anybody could write lines of their own: "Referee_Enable: somebody".
+  The year in it, and in the names of demos, was 127.
 * Whoever looked at a player's page on the scoreboard, or opened it, when that player had
   left used their selected item for it: `OSP_showPlayer` went back to the list by way of
   `invuse`. A Quad was gone that way.

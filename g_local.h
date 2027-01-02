@@ -1695,6 +1695,7 @@ void     OSP_forgetClient(edict_t *ent);
 void     OSP_recoverClient(edict_t *ent, char *userinfo);
 void     OSP_giveClientID(edict_t *ent);
 void     OSP_clearClients(void);
+int      OSP_serverPort(void);
 void     OSP_consoleStamp(void);
 edict_t *OSP_findPlayer(const char *name);
 char    *OSP_args(void);

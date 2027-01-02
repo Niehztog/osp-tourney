@@ -208,19 +208,17 @@ void OSP_loadHighScores(void)
     FILE    *fin = NULL;
     cvar_t  *gamedir;
     cvar_t  *base;
-    cvar_t  *port;
     cvar_t  *hsdir;
 
     gamedir = gi.cvar("gamedir", "tourney", 0);
     base = gi.cvar("basedir", ".", 0);
-    port = gi.cvar("port", ".", 0);
     hsdir = gi.cvar("client_highscoredir", "highscores", 0);
 
     if (gamedir && base) {
         Q_snprintf(ddir, sizeof(ddir), "%s/%s", base->string,
                    gamedir->string);
         if (Q_snprintf(fn, sizeof(fn), "%s/%s/%d/%s", ddir, hsdir->string,
-                       (int)port->value, level.mapname) >= sizeof(fn)) {
+                       OSP_serverPort(), level.mapname) >= sizeof(fn)) {
             gi.dprintf("High score path too long.\n");
             return;
         }
@@ -276,19 +274,17 @@ void OSP_writeHighScores(void)
     FILE    *f = NULL;
     cvar_t  *gdir;
     cvar_t  *base;
-    cvar_t  *port;
     cvar_t  *hdir;
 
     gdir = gi.cvar("gamedir", "tourney", 0);
     base = gi.cvar("basedir", ".", 0);
-    port = gi.cvar("port", ".", 0);
     hdir = gi.cvar("client_highscoredir", "highscores", 0);
 
     if (gdir && base) {
         Q_snprintf(path, sizeof(path), "%s/%s", base->string,
                    gdir->string);
         if (Q_snprintf(fn, sizeof(fn), "%s/%s/%d/%s", path, hdir->string,
-                       (int)port->value, level.mapname) >= sizeof(fn)) {
+                       OSP_serverPort(), level.mapname) >= sizeof(fn)) {
             gi.dprintf("High score path too long.\n");
             return;
         }
@@ -322,10 +318,8 @@ bool OSP_makeHSDir(char *base)
 {
     char    num[32];
     char    dir[MAX_OSPATH];
-    cvar_t  *port;
     cvar_t  *hsdir;
 
-    port = gi.cvar("port", ".", 0);
     hsdir = gi.cvar("client_highscoredir", "highscores", 0);
 
     Q_snprintf(dir, sizeof(dir), "%s/%s", base, hsdir->string);
@@ -343,7 +337,7 @@ bool OSP_makeHSDir(char *base)
         return false;
     }
 
-    Q_snprintf(num, sizeof(num), "/%d", (int)port->value);
+    Q_snprintf(num, sizeof(num), "/%d", OSP_serverPort());
     Q_strlcat(dir, num, sizeof(dir));
 
 #ifdef _WIN32

@@ -141,7 +141,8 @@ void OSP_Stats_DateString(char *out, size_t size)
         return;
     }
 
-    Q_snprintf(out, size, "%d.%.2d.%.2d.%.2d.%.2d", tm->tm_year,
+    // v2.75 had the year as it comes, which was 99 then and is 127 by now
+    Q_snprintf(out, size, "%.2d.%.2d.%.2d.%.2d.%.2d", tm->tm_year % 100,
                tm->tm_mon + 1, tm->tm_mday, tm->tm_hour, tm->tm_min);
 }
 
@@ -157,7 +158,6 @@ void OSP_Stats_Init(void)
 {
     cvar_t  *gamedir;
     cvar_t  *basedir;
-    cvar_t  *port;
     cvar_t  *hostname;
 
     statsfile = gi.cvar("statsfile", "1", 0);
@@ -197,7 +197,6 @@ void OSP_Stats_Init(void)
 
     gi.dprintf("Stats log for server is \"%s\".\n", stats_path);
 
-    port = gi.cvar("port", "27910", CVAR_NOSET);
     hostname = gi.cvar("hostname", "noname", CVAR_SERVERINFO);
 
     fprintf(stats_f, "{\"event\":\"init\",\"time\":%lld,\"version\":%d",
@@ -207,7 +206,7 @@ void OSP_Stats_Init(void)
     json_key_string(stats_f, "patch_version", "2.75");
     json_key_string(stats_f, "author", "Orange Smoothie Productions");
     json_key_string(stats_f, "hostname", hostname->string);
-    fprintf(stats_f, ",\"port\":%d", (int)port->value);
+    fprintf(stats_f, ",\"port\":%d", OSP_serverPort());
     end_event(stats_f);
 }
 

@@ -3074,20 +3074,32 @@ void OSP_clearClients(void)
         game.clients[i].resp.osp_r210 = 0;
 }
 
+// The port that this server is on.  Q2PRO has it in net_port, and tells us in `port`
+// only when the first level has been loaded.  v2.75 asked there: that level's high
+// scores were read from the folder of another port, and when it was over, the right
+// one got them back without those that it had.
+int OSP_serverPort(void)
+{
+    cvar_t      *port;
+
+    port = gi.cvar("net_port", NULL, 0);
+    if (!port)
+        port = gi.cvar("port", "27910", CVAR_SERVERINFO | CVAR_NOSET);
+    return (int)port->value;
+}
+
 // gamex86.dll: 1002B345..1002B3D8
 // gamei386.so: 00050E6C..00050F1C
 void OSP_consoleStamp(void)
 {
-    cvar_t      *port;
     time_t      t;
     char        tmp[32];
     struct tm   *tm;
 
-    port = gi.cvar("port", "27910", CVAR_SERVERINFO | CVAR_NOSET);
     time(&t);
     tm = localtime(&t);
     Q_snprintf(tmp, sizeof(tmp), "%.19s", tm ? asctime(tm) : "");
-    gi.dprintf("[ SERVERTIME (port %d) : %s ]\n", (int)port->value, tmp);
+    gi.dprintf("[ SERVERTIME (port %d) : %s ]\n", OSP_serverPort(), tmp);
     if (server_log)
         OSP_logAdminLog("Date: %s", tmp);
 }
@@ -3167,7 +3179,6 @@ void OSP_setFeatures(void)
 void OSP_setupAdminLog(void)
 {
     cvar_t      *hostname;
-    cvar_t      *port;
     cvar_t      *logmode;
     cvar_t      *adminname;
     char        date[32];
@@ -3175,7 +3186,6 @@ void OSP_setupAdminLog(void)
     struct tm   *tm;
 
     hostname = gi.cvar("hostname", "noname", CVAR_SERVERINFO);
-    port = gi.cvar("port", "27910", CVAR_SERVERINFO | CVAR_NOSET);
     logmode = gi.cvar("server_adminlog", "0", 0);
     adminname = gi.cvar("server_adminname", "serveradmin.log", 0);
 
@@ -3199,7 +3209,7 @@ void OSP_setupAdminLog(void)
     gi.dprintf("Admin log for server is \"%s\".\n", adminname->string);
     fprintf(server_log, "-----------------------------------\n");
     fprintf(server_log, "Server: %s [port %d]\n", hostname->string,
-            (int)port->value);
+            OSP_serverPort());
     time(&now);
     tm = localtime(&now);
     Q_snprintf(date, sizeof(date), "%.19s", tm ? asctime(tm) : "");
@@ -3212,6 +3222,7 @@ void OSP_setupAdminLog(void)
 void OSP_logAdminLog(char *fmt, ...)
 {
     char        text[1024];
+    char        *p;
     va_list     argptr;
 
     if (!server_log)
@@ -3220,6 +3231,12 @@ void OSP_logAdminLog(char *fmt, ...)
     va_start(argptr, fmt);
     vsnprintf(text, sizeof(text), fmt, argptr);
     va_end(argptr);
+
+    // An entry is one line.  Part of it can be what a client has sent, such as a password
+    // that is wrong, and with a line break in that anybody could write entries of their own.
+    for (p = text; *p; p++)
+        if ((byte)*p < ' ' || *p == 127)
+            *p = '.';
 
     fprintf(server_log, "%s\n", text);
     fflush(server_log);
