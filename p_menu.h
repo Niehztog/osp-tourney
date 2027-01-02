@@ -24,6 +24,7 @@ typedef struct pmenu_s {
 // because a spare that has drifted is worse than no spare at all.
 void PMenu_Open(edict_t *ent, const pmenu_t *entries, int cur, int num);
 void PMenu_Close(edict_t *ent);
+void PMenu_Free(edict_t *ent);
 void PMenu_UpdateEntry(pmenu_t *entry, const char *text, int align,
                        void (*SelectFunc)(edict_t *ent, struct pmenu_s *entry));
 void PMenu_Sync(edict_t *ent, const pmenu_t *entries);

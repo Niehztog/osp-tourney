@@ -131,7 +131,8 @@ bool CameraCmd(edict_t *ent, bool force)
         cl->pers.weapon = NULL;
         cl->ps.gunindex = 0;
         cl->resp.osp_r000 = 0;
-        cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
+        if (cl->resp.entered == ENTERED_ENTERED)
+            cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
 
         ent->s.effects = 0;
         ent->s.skinnum = 0;
@@ -181,14 +182,16 @@ bool CameraCmd(edict_t *ent, bool force)
 
         if (cl->resp.entered == ENTERED_ENTERED) {
             active_clients--;
+            // v2.75 forgot this, and the autocam of everybody else went on with
+            // somebody who was not there
+            EntityListRemove(ent);
             if (m_mode == 3)
                 OSP_1v1Remove(ent, false);
         }
 
         cl->resp.entered = 16;
         cl->resp.osp_r240 = 0;
-        cl->menu = NULL;
-        cl->inmenu = false;
+        PMenu_Free(ent);
 
         if (m_mode > 1)
             OSP_checkHalt(cl->resp.osp_r2cc);
@@ -670,7 +673,7 @@ void CameraNormalThink(edict_t *ent)
     }
 
     if (ent->client->osp_t044) {
-        if (ent->last_move_framenum < level.framenum) {
+        if (ent->last_move_framenum < level.framenum || !ent->client->osp_t03c) {
             ent->client->osp_t044 = false;
         } else {
             if (ent->client->osp_t03c->deadflag)
@@ -727,8 +730,9 @@ void CameraNormalThink(edict_t *ent)
             ent->client->osp_t03c->client->resp.osp_r000++;
         }
     } else if (ent->client->osp_t03c) {
-        if (ent->last_move_framenum > level.framenum + 15 - 3 ||
-            ent->last_move_framenum < level.framenum + 5)
+        // in the first three seconds, and in the last five
+        if (ent->last_move_framenum > level.framenum + (15 - 3) * BASE_FRAMERATE ||
+            ent->last_move_framenum < level.framenum + 5 * BASE_FRAMERATE)
             RepositionAtOrigin(ent, ent->client->osp_t03c->s.origin);
 
         PointCamAtTarget(ent);
@@ -780,37 +784,14 @@ void CameraStaticThink(edict_t *ent)
 // gamei386.so: 00037FF4..0003821B
 void CameraThink(edict_t *ent)
 {
-    entity_list_t   *curp;
-    int             count;
     int             fmode;  // invented name
+    edict_t         *target = ent->client->osp_t03c;
 
-    if (ent->client->osp_t03c && !ent->client->osp_t03c->inuse) {
-        count = 0;
-        curp = EntityListHead();
-
-        while (curp && ent->client->osp_t03c &&
-               ent->client->osp_t03c->inuse &&
-               curp->ent != ent->client->osp_t03c)
-            curp = EntityListNext(curp);
-
-        curp = EntityListNext(curp);
-        if (!curp)
-            curp = EntityListHead();
-
-        while (!curp->ent->solid) {
-            curp = EntityListNext(curp);
-            if (!curp)
-                curp = EntityListHead();
-
-            count++;
-            if (count >= game.maxclients)
-                break;
-        }
-
-        if (count < game.maxclients) {
-            ent->client->osp_t03c = curp->ent;
-            curp->ent->client->resp.osp_r000++;
-        }
+    // Whoever it shows has left, or only watches now.  It looks for somebody else at once.
+    if (target && (!target->inuse || target->client->resp.entered != ENTERED_ENTERED)) {
+        ent->client->osp_t03c = NULL;
+        ent->client->osp_t044 = false;
+        ent->last_move_framenum = 0;
     }
 
     ent->client->ps.pmove.pm_type = PM_FREEZE;
@@ -873,7 +854,13 @@ void EntityListAdd(edict_t *ent)
 {
     entity_list_t   *entry;
 
+    for (entry = pEntityListHead; entry; entry = entry->next)
+        if (entry->ent == ent)
+            return;
+
     entry = malloc(sizeof(entity_list_t));
+    if (!entry)
+        return;
     entry->ent = ent;
     entry->next = pEntityListHead;
     pEntityListHead = entry;

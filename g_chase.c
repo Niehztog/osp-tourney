@@ -122,7 +122,8 @@ void OSP_ChaseCam(edict_t *ent)
             clp->resp.osp_r0a0--;
             clp->resp.osp_r09c--;
             clp->resp.osp_r000 = 0;
-            clp->resp.osp_r2d4 = level.framenum - clp->resp.enterframe;
+            if (clp->resp.entered == ENTERED_ENTERED)
+                clp->resp.osp_r2d4 = level.framenum - clp->resp.enterframe;
 
             if (sync_stat < 4 && clp->resp.entered == ENTERED_ENTERED)
                 OSP_notready_cmd(ent, true);
@@ -137,8 +138,7 @@ void OSP_ChaseCam(edict_t *ent)
 
             clp->resp.entered = 4;
             clp->resp.osp_r240 = 0;
-            clp->menu = NULL;
-            clp->inmenu = false;
+            PMenu_Free(ent);
 
             if (m_mode > 1)
                 OSP_checkHalt(clp->resp.osp_r2cc);
@@ -185,10 +185,10 @@ void OSP_makeObserver(edict_t *ent)
         OSP_deadDropRune(ent);
 
     OSP_observerTeamFrags(ent);
-    cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
+    if (cl->resp.entered == ENTERED_ENTERED)    // the time that they have played
+        cl->resp.osp_r2d4 = level.framenum - cl->resp.enterframe;
     cl->resp.osp_r000 = 0;
-    cl->menu = NULL;
-    cl->inmenu = false;
+    PMenu_Free(ent);
     OSP_removeChaseCam(ent);
 }
 

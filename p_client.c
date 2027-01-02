@@ -1519,8 +1519,7 @@ void ClientBegin(edict_t *ent)
 
     ent->client->resp.osp_r2c4 = 0;
     ent->client->resp.osp_r01c = start_count;
-    ent->client->menu = NULL;
-    ent->client->inmenu = false;
+    PMenu_Free(ent);
     PlayerResetGrapple(ent);
     ent->client->osp_t00c = 0;
     ent->client->chase_target = NULL;

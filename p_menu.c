@@ -103,24 +103,31 @@ void PMenu_Open(edict_t *ent, const pmenu_t *entries, int cur, int num)
     gi.unicast(ent, true);
 }
 
-void PMenu_Close(edict_t *ent)
+// The menu is gone, and something else is about to be drawn in its place.
+void PMenu_Free(edict_t *ent)
 {
     int i;
-    pmenuhnd_t *hnd;
+    pmenuhnd_t *hnd = ent->client->menu;
 
+    if (hnd) {
+        for (i = 0; i < hnd->num; i++)
+            if (hnd->entries[i].text)
+                gi.TagFree(hnd->entries[i].text);
+        gi.TagFree(hnd->entries);
+        gi.TagFree(hnd);
+    }
+    ent->client->menu = NULL;
+    ent->client->inmenu = false;
+    ent->client->menudirty = false;
+}
+
+void PMenu_Close(edict_t *ent)
+{
     if (!ent->client->menu)
         return;
 
-    hnd = ent->client->menu;
-    for (i = 0; i < hnd->num; i++)
-        if (hnd->entries[i].text)
-            gi.TagFree(hnd->entries[i].text);
-    gi.TagFree(hnd->entries);
-    gi.TagFree(hnd);
-    ent->client->menu = NULL;
+    PMenu_Free(ent);
     ent->client->showscores = false;
-    ent->client->inmenu = false;
-    ent->client->menudirty = false;
 
     gi.WriteByte(svc_layout);
     gi.WriteString("xv 0 yv 0 string \" \"");

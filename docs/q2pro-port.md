@@ -715,6 +715,17 @@ here, and so is everything the audit it asked for turned up afterwards.
 * When runes were voted for in the middle of a game, what somebody had dropped was taken for
   a place where runes appear, and after it was gone so was whatever had got its number. A
   vote for the BFG or for power armor brought cells to that level only.
+* The autocam has a list of those who play, and whoever went from playing to `autocam`
+  stayed in it, once more each time. The camera of the others then showed somebody who only
+  watched. When whoever it showed left or went to watch, `autocam follow` stayed with them
+  for good, and in normal mode the camera stood still. It looks for somebody else at once
+  now.
+* In the normal mode the camera moves with its player for the first three of 15 seconds and
+  for the last five, and stands still in between. The port took 15 - 3 and 5 seconds for
+  frames, and it moved nearly all the time.
+* `observe`, `chasecam` and `autocam` with a menu open left the menu in memory until the
+  end of the level, and whoever used them while watching got the time that they had watched
+  added to the time that they had played.
 * Whoever won a duel could be announced, and written down, under the other one's name. A
   slot of 1v1 is called what its duellist is called, but v2.75 left it its old name if the
   other slot had theirs, be it from the duel before: it was enough for the same two to come
