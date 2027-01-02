@@ -763,14 +763,12 @@ void OSP_gameInit(void)
     gi.dprintf("%s\n", "rhea@OrangeSmoothie.org");
 }
 
-// gamex86.dll: 10025911..10025B56
-// gamei386.so: 0004AA30..0004ACFA
-void OSP_endClean(void)
+// What belongs to one level and is over with it: the clock, a running vote, the scores
+// of the teams, who was there.  A level that comes to its end does this in OSP_endClean.
+// But v2.75 did it nowhere else, and somebody who types `gamemap` at the console ends
+// one without that, so SpawnEntities does it for every level that begins.
+void OSP_levelReset(void)
 {
-    edict_t     *ent;
-    int         i;
-    int         clientid;
-
     if (m_mode)
         sync_stat = 0;
     else
@@ -781,6 +779,42 @@ void OSP_endClean(void)
     start_count = 0;
     active_clients = 0;
     connected_clients = 0;
+    EnitityListClean();
+
+    time_update = 0;
+    time_blink = 0;
+    blink_on_count = 9;
+    blink_off_count = 0;
+    match_paused = 0;       // v2.75 began the next level in the pause
+    who_paused = -1;
+    end_timeout = -1;
+    frag_offset = 0;
+    overtime_timer = 0;
+    ot_count = 0;
+    start_suddendeath = 0;
+    vote_inprogress = 0;
+    vote_frametime = 0;
+    vote_item = 0;
+    vote_yea = 0;
+    vote_nay = 0;
+    maxconn_clients = 0;
+    OSP_clearClients();
+    reconn_player[0] = 0;
+    reconn_index = 2;
+    p_order[26] = 0;
+    p_order[27] = 0;
+
+    if (m_mode > 1)
+        OSP_teamReset();
+}
+
+// gamex86.dll: 10025911..10025B56
+// gamei386.so: 0004AA30..0004ACFA
+void OSP_endClean(void)
+{
+    edict_t     *ent;
+    int         i;
+    int         clientid;
 
     if (!(int)vote_carryover->value && manual_map != 2) {
         gi.cvar_set("timelimit", default_timelimit);
@@ -791,25 +825,9 @@ void OSP_endClean(void)
         OSP_SyncRuneState();
     }
 
-    time_update = 0;
-    time_blink = 0;
-    blink_on_count = 9;
-    blink_off_count = 0;
-    who_paused = -1;
+    OSP_levelReset();
     level_start = level.framenum + 10;
-    frag_offset = 0;
-    overtime_timer = 0;
-    start_suddendeath = 0;
-    vote_inprogress = 0;
-    vote_frametime = 0;
-    vote_item = 0;
-    vote_yea = 0;
-    vote_nay = 0;
     manual_map = 0;
-    maxconn_clients = 0;
-    OSP_clearClients();
-    reconn_player[0] = 0;
-    reconn_index = 2;
 
     // Snapshot each player's accuracy for the end-of-match report before the
     // live table is reused.  What is left of the match before goes first: `oldstats`
@@ -829,13 +847,8 @@ void OSP_endClean(void)
         memcpy(&o_acc[clientid], &p_acc[clientid], sizeof(p_acc_t));
     }
 
-    p_order[26] = 0;
-    p_order[27] = 0;
     bots_votedin = 0;
     old_botcount = -1;
-
-    if (m_mode > 1)
-        OSP_teamReset();
 }
 
 // Register the loadout cvars and fold them into the four int tables the rest

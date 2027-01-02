@@ -667,6 +667,9 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
         game.clients[i].menu = NULL;
         game.clients[i].inmenu = false;
         game.clients[i].menudirty = false;
+        // ExitLevel takes the hooks back, but nobody does before a `gamemap` from the
+        // console.  ClientBegin then removed whatever has the hook's number here.
+        game.clients[i].grapple = NULL;
     }
 
     G_FreePrecaches();
@@ -717,6 +720,9 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
     if (manual_map == 2)
         OSP_configChanged();
     manual_map = 0;
+
+    m_mode = OSP_matchMode();       // may have been set at the console
+    OSP_levelReset();
 
     ent = NULL;
     inhibit = 0;
@@ -784,7 +790,6 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
 
     PlayerTrail_Init();
 
-    m_mode = OSP_matchMode();
     pl_reload = gi.cvar("player_reload", "0", 0);
     if ((int)pl_reload->value)
         OSP_playerlist_svcmd();
@@ -1050,9 +1055,6 @@ void SP_worldspawn(edict_t *ent)
 
     //---------------
 
-    match_mode = gi.cvar("match_mode", "0", 0);
-    m_mode = OSP_matchMode();
-
     // reserve some spots for dead player bodies for coop / deathmatch
     InitBodyQue();
 
@@ -1071,22 +1073,13 @@ void SP_worldspawn(edict_t *ent)
     }
 
     OSP_initHighScores();
-
-    if (m_mode)
-        sync_stat = 0;
-    else
-        sync_stat = 8;
-
     OSP_setMOTD();
-    overtime_timer = 0;
-    frag_offset = 0;
 
     if (m_mode > 1) {
         Q_snprintf(buf, sizeof(buf), "%15s", teams[0].greenname);
         gi.configstring(0x625, buf);
         Q_snprintf(buf, sizeof(buf), "%15s", teams[1].greenname);
         gi.configstring(0x627, buf);
-        OSP_teamReset();
     }
 
     Q_strlcpy(buf, "OSP Tourney DM v(2.75)", sizeof(buf));

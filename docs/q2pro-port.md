@@ -429,9 +429,9 @@ here, and so is everything the audit it asked for turned up afterwards.
 * After `gamemap`, which takes the bots along, all of them stood still. `BotSpawn` did
   not count them, and it left out `FL_BOTCLIENT`, so they counted as people from then
   on: a vote needed their say, and a level with nobody but bots on it did not end after
-  an hour. If the game was paused meanwhile, a bot that had to make room for somebody
-  before the new level went on stood still for as long as the last level had lasted: the
-  library still had that one's clock. `SpawnEntities` gives it the new one.
+  an hour. A pause outlasted the level then, see below, and a bot that had to make room
+  for somebody before the new level went on stood still for as long as the last one had
+  lasted: the library still had its clock. `SpawnEntities` gives it the new one.
 * A bot went on fighting somebody who had left, who had gone to watch with `observe` or
   `chasecam`, or who was a bot that had been taken out. The library keeps what it was
   told last of an entity, and `G_RunFrame` tells it nothing more of any of them. The bot
@@ -467,6 +467,18 @@ here, and so is everything the audit it asked for turned up afterwards.
   has number 2, which is past the end of `teams[]`, and everybody who watched read a
   score in place of the game's name. A bot that was gone had number 0, so the first team
   got a point or lost one. Such a kill counts for no team now.
+* If everybody left while the final scores were shown, the server stayed there until
+  somebody connected, because it takes a client that is there to end that. The next
+  level comes at once now, as it does if nobody was there when the level ended.
+* Whoever had joined in the last ten seconds of a level kept the welcome text on their
+  screen until the next one, and did not see the final scores. Neither did anybody who
+  was looking at the match info, at old scores or at a player's page when it ended.
+  `BeginIntermission` puts the board back for everybody.
+* On a server that stays on its level (`dmflags 32`) the level's clock goes on from one
+  round to the next, and without a match (`match_mode 0`) every round was timed by it.
+  Once `timelimit` had been hit, all the others were over as soon as they began, and one
+  that came after a `fraglimit` only had what was left of the time. `sync_time` and
+  `sync_frame` say when a round began, as they do for a match.
 * After a vote for another configuration the server never went back to its usual one,
   although that is what `vote_config_default` is for once nobody is there. v2.75
   restarted the server to change the configuration, and after that `__current_config`
@@ -506,6 +518,28 @@ here, and so is everything the audit it asked for turned up afterwards.
   no. If they had been on the other team, they could not get back to that one any more.
   `OSP_dropInvitation` puts back what was there before, also when the team is full by
   the time they say yes.
+* After `gamemap` from the console during a pause, the next level was paused as well,
+  until somebody typed `sv mpause` again. If it was a captain's time-out, or a player
+  was waited for, it went on once their time was up. The pause ends with its level now.
+* After `gamemap` from the console a level had more of the last one than that, because
+  only a level that comes to its end tidies up, in `OSP_endClean`. The clock on the
+  screen stood still for as long as the last level had lasted, and nobody was told any
+  more that ten, five or one minute remained. A vote that had been running could still
+  pass, and until its time was up there was no other. Everybody was counted twice.
+  Whoever had left before the change and came back after it was in the game with their
+  old score. In 1v1 whoever was next in line had to wait for as long as the last level
+  had lasted before they could take the place of somebody who did not want to play. A
+  team that had got another name kept it on the screen, and overtime that one match had
+  used up was missing in the next. `SpawnEntities` calls `OSP_levelReset` for every
+  level now, which is that part of `OSP_endClean`. And if somebody's hook was out at that
+  moment, whatever has its number on the next level vanished from there, an item or a door,
+  as soon as they arrived.
+* Somebody who is still loading a level is not in it, and what the game has of them is from
+  the last one. Q2PRO tells it when they give up, and `ClientDisconnect` took them for
+  somebody who was playing: a rune of theirs appeared in the middle of the new level, the
+  logs had them leave it, and in regular DM they came back into the game with the score
+  from the level before. If they changed their name while they loaded, a place in the next
+  duel had it, although they had not asked for one.
 * `OSP_1v1Remove` wrote `p_order[-1]` when the queue was empty.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
@@ -588,10 +622,10 @@ it advertised a duel and played a team game with `team_maxplayers` left
 unclamped; `match_mode -1` failed that test, so it advertised a duel and played
 a free-for-all with the match state machine switched on. There is one
 `OSP_matchMode()` now, which clamps to 0..3 and writes the clamped value back,
-called at each of the three sites -- `InitGame` runs once per game library load
-and `SP_worldspawn` runs per map, so a live `set match_mode 4` would otherwise
-reach the next map unvalidated. The chain's final arm tests `m_mode == 3` like
-the other three test theirs.
+called where the settings are read and by `SpawnEntities` -- `InitGame` runs
+once per game library load and `SpawnEntities` per map, so a live
+`set match_mode 4` would otherwise reach the next map unvalidated. The chain's
+final arm tests `m_mode == 3` like the other three test theirs.
 
 **Hidden and hostile behaviour.**
 

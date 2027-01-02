@@ -1648,6 +1648,7 @@ bool OSP_configExists(edict_t *ent, char *name);
 bool OSP_configFileExists(char *name);
 int      OSP_matchMode(void);
 void     OSP_gameInit(void);
+void     OSP_levelReset(void);
 void     OSP_endClean(void);
 void     OSP_configChanged(void);
 void     OSP_initWeapItem(void);

@@ -628,6 +628,14 @@ static void G_RunFrame(void)
                 level.framenum < 64000 &&
                 connected_clients - botglobals.numbots > 0) {
                 OSP_endClean();
+                // The level's clock goes on.  A match sets these when it starts,
+                // but without one the round is on from here, and v2.75 measured
+                // it from the start of the level: after the time limit had been
+                // hit once, every further round was over as soon as it began.
+                if (sync_stat == 8) {
+                    sync_time = level.time;
+                    sync_frame = level.framenum;
+                }
                 level.changemap = NULL;
                 level.exitintermission = 0;
                 level.intermission_framenum = 0;

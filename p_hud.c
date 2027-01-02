@@ -124,6 +124,9 @@ void BeginIntermission(edict_t *targ)
             continue;
         client->client->resp.osp_r2dc = 2;
         client->client->resp.osp_r034 = 0;
+        // Everybody gets the final scores now.  Whoever still had the welcome text, or the
+        // match info, or somebody's page on their screen in v2.75, kept that instead.
+        client->client->resp.osp_r24c = 0;
         OSP_zeroRuneStats(client);
         MoveClientToIntermission(client);
     }

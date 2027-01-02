@@ -1627,7 +1627,8 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
     if (OSP_isOut(ent))
         return;
 
-    tnum = ent->client->resp.team;
+    // what somebody who is still loading has there is from the last level
+    tnum = ent->inuse ? ent->client->resp.team : 2;
     didskin = 0;
 
     if (!Info_Validate(userinfo))
@@ -1917,6 +1918,7 @@ void ClientDisconnect(edict_t *ent)
 {
     char    when[64];
     edict_t *p;
+    bool    loading;
     int     state;
     int     tno;
     //int     playernum; /* invented */
@@ -1946,12 +1948,20 @@ void ClientDisconnect(edict_t *ent)
     if (ent->client->menu)
         PMenu_Close(ent);
 
-    state = ent->client->resp.entered;
+    // Q2PRO also tells of somebody who goes while they are loading.  They are not in the
+    // game then, and what it has of them is from the last level, or from the match that
+    // they were coming back to.  v2.75 went by that: a rune of theirs appeared in the
+    // middle of the new level, and in regular DM they came back into the game with the
+    // score of the level before.
+    loading = !ent->inuse;
+    state = loading ? 0 : ent->client->resp.entered;
     if (m_mode == 3)
         OSP_1v1Remove(ent, 1);
-    if (rune_stat)
-        OSP_deadDropRune(ent);
-    connected_clients--;
+    if (!loading) {
+        if (rune_stat)
+            OSP_deadDropRune(ent);
+        connected_clients--;
+    }
 
     if (state == ENTERED_ENTERED) {
         EntityListRemove(ent);
@@ -1969,12 +1979,14 @@ void ClientDisconnect(edict_t *ent)
     } else
         tno = 2;
 
-    sl_LogPlayerDisconnect(&gi, level, ent);
-    OSP_Stats_PlayerLeave(ent);
-    if (!level.intermission_framenum)
-        OSP_Stats_Accuracy(ent);
+    if (!loading) {
+        sl_LogPlayerDisconnect(&gi, level, ent);
+        OSP_Stats_PlayerLeave(ent);
+        if (!level.intermission_framenum)
+            OSP_Stats_Accuracy(ent);
 
-    OSP_playerAnnounce(ent, 10);
+        OSP_playerAnnounce(ent, 10);
+    }
     PlayerResetGrapple(ent);
     gi.unlinkentity(ent);
 
@@ -2098,6 +2110,11 @@ void ClientDisconnect(edict_t *ent)
     botglobals.numbots = bots;
     if (bots_votedin > bots)
         bots_votedin = 0;
+
+    // Nobody is left to end the intermission, which takes a client that thinks.
+    // BeginIntermission goes on at once as well when nobody is there.
+    if (level.intermission_framenum && !connected_clients)
+        level.exitintermission = 1;
 
     gi.bprintf(PRINT_HIGH, "%s wimped out and left. (clients = %i)\n",
                ent->client->pers.netname, active_clients);
