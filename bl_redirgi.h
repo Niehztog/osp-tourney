@@ -19,6 +19,12 @@ extern char *modelindexes[MAX_MODELINDEXES];
 extern char *soundindexes[MAX_SOUNDINDEXES];
 //image index
 extern char *imageindexes[MAX_IMAGEINDEXES];
+//sends what is waiting to be printed
+void BotSendPrints(void);
+//... and throws away what is waiting for this one
+void BotForgetPrints(edict_t *ent);
+//nothing is sent to this one
+extern edict_t *replacedclient;
 
 //initializes the newgameimport structure
 void BotRedirectGameImport(void);

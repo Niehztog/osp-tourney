@@ -986,6 +986,11 @@ static const char *const play_commands[] = {
 // ... and of that, what they use a menu with.
 static const char *const menu_commands[] = { "invnext", "invprev", "invuse", "invdrop", "use", NULL };
 
+// What nobody else has to do with.  Nor does a pause keep anybody from letting go of a hook.
+static const char *const own_commands[] = {
+    "score", "help", "inven", "menu", "ctfmenu", "putaway", "wave", "unhook", "hookoff", NULL
+};
+
 // What is up to a referee with match_strictmode: who is ready, and for whoever plays also
 // whether they go on.
 static const char *const ready_commands[] = {
@@ -1001,6 +1006,28 @@ static bool OSP_isOneOf(const char *cmd, const char *const *list)
     for (; *list; list++)
         if (!Q_stricmp(cmd, *list))
             return true;
+    return false;
+}
+
+// Everybody hears of most other commands: a message, a team with a new name, somebody who
+// comes and goes.  v2.75 did not care how many of them there were.  A client can send some
+// hundred a second, and id's server and Yamagi's drop everybody for whom more piles up than
+// they have room for, which is 1400 bytes.  So one client could empty a server in no time.
+// Eight of them can come at once, and then three a second.
+#define COMMAND_FRAMES  3
+#define COMMANDS        8
+
+static bool OSP_tooManyCommands(edict_t *ent)
+{
+    int         *due = &ent->client->resp.osp_command_due;
+
+    if (ent->flags & FL_BOT)
+        return false;
+    if (*due < osp_frames)
+        *due = osp_frames;
+    if (*due - osp_frames >= COMMANDS * COMMAND_FRAMES)
+        return true;
+    *due += COMMAND_FRAMES;
     return false;
 }
 
@@ -1020,6 +1047,12 @@ void ClientCommand(edict_t *ent)
     if (!ent->client || OSP_isOut(ent))
         return;
 
+    // Nor does somebody who is still loading have a say.  Q2PRO keeps their commands back,
+    // and other servers don't: in v2.75 they could vote, and then once more when they were
+    // in the game, and `join` counted them as playing.
+    if (!ent->inuse)
+        return;
+
     cmdstr = gi.argv(0);
     plays = OSP_isOneOf(cmdstr, play_commands);
 
@@ -1031,6 +1064,9 @@ void ClientCommand(edict_t *ent)
         }
         return;
     }
+
+    if (!plays && !OSP_isOneOf(cmdstr, own_commands) && OSP_tooManyCommands(ent))
+        return;
 
     if (!Q_stricmp(cmdstr, "say")) {
         Cmd_Say_f(ent, false, false);

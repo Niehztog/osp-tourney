@@ -225,6 +225,16 @@ static void InitGame(void)
     gi.dprintf("=============================\n\n");
 }
 
+// Q2PRO calls this once a level, when a client has loaded it.  Yamagi's server and id's own
+// do so whenever a client sends `begin`, and in v2.75 that took somebody out of a fight
+// unharmed, as often as they liked.  They were counted once more each time, and had
+// another number.
+static void EngineClientBegin(edict_t *ent)
+{
+    if (!ent->inuse)
+        ClientBegin(ent);
+}
+
 /*
 =================
 GetGameAPI
@@ -255,7 +265,7 @@ q_exported game_export_t *GetGameAPI(game_import_t *import)
     globals.ClientConnect = ClientConnect;
     globals.ClientUserinfoChanged = ClientUserinfoChanged;
     globals.ClientDisconnect = ClientDisconnect;
-    globals.ClientBegin = ClientBegin;
+    globals.ClientBegin = EngineClientBegin;
     globals.ClientCommand = ClientCommand;
 
     globals.RunFrame = G_RunFrame;
@@ -525,6 +535,7 @@ static void G_RunFrame(void)
     edict_t *ent;
 
     osp_frames++;
+    BotSendPrints();
     OSP_dropThrownOut();
     OSP_countLoading();
 

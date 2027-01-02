@@ -83,7 +83,19 @@ otherwise addressed on this branch:
 - Format-string sinks pass an explicit `"%s"` (`g_main.c`, `osp_maps.c`).
 - Referee password checks use a full `strcmp`, not a prefix compare. A server with
   `referee_enable 1` and no `referee_password` crashed when somebody connected.
-- Bot-count votes reject negative counts.
+- Bot-count votes reject negative counts, and no count overflows: `vote addbots
+  2147483647` hung the server.
+- One client can no longer carry a vote alone by voting, leaving and voting again.
+- One client could get everybody dropped from a server that is not Q2PRO, with a few
+  hundred commands that everybody hears of. There is a limit for those now.
+- A quick reconnect, with a shot still in the air, wrote in front of `p_acc[]`.
+- On servers that are not Q2PRO a client could use commands before it was in the game,
+  and begin again whenever it liked, which got it out of any fight.
+- Bans by address never worked on a Yamagi Quake II server, and with IPv6 they were for
+  everybody. An empty address banned everybody, too. With `player_ban 1` a ban let
+  somebody in.
+- Referee passwords could be tried out through the client's automatic login without a
+  limit or a line in the log.
 - Anybody could write lines of their own into the administrator's log, with a line break
   in a wrong password.
 - A name that `players.txt` keeps for an address could be had from any other one: a client

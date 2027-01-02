@@ -52,6 +52,8 @@ char *imageindexes[MAX_SOUNDINDEXES];
 bot_networkmessage_t networkmessage;
 //soundindex of sound played with muzzleflash
 int muzzleflashsoundindex[MAX_MUZZLEFLASHES];
+//somebody whose place the server has just given away, see ClientConnect
+edict_t *replacedclient;
 //
 #define NUMVERTEXNORMALS    162
 
@@ -414,6 +416,7 @@ cvar_t *BotGet_cvar(char *var_name)
 //===========================================================================
 static bool NobodyThere(edict_t *ent)
 {
+    if (ent == replacedclient) return true;
     return ent->client && !ent->inuse && !ent->client->pers.connected;
 } //end of the function NobodyThere
 //===========================================================================
@@ -432,6 +435,129 @@ static void BotFormat(char *str, size_t size, const char *fmt, va_list ap)
     //what is cut off had the end of the line
     if (Q_vsnprintf(str, size, fmt, ap) >= size) str[size - 2] = '\n';
 } //end of the function BotFormat
+#if !USE_NEW_GAME_API
+//===========================================================================
+// prints for clients, no faster than they get through
+//
+// Id's server and Yamagi's keep what has to arrive for sure in 1384 bytes for each client,
+// until the client has confirmed what was sent before.  Whoever is to get more than that is
+// dropped as "overflowed": that was the answer to `r_banlist` with sixty names in the list,
+// or to `vote map` with as many maps.  So what does not fit waits here.  Q2PRO does that
+// itself.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+#define PRINT_BURST         600     //bytes that can go out at once
+#define PRINT_RATE          150     //bytes a frame after that
+#define PRINT_WAITING       16384   //bytes that wait for one client at most
+
+typedef struct bot_print_s
+{
+    struct bot_print_s *next;
+    int level;
+    int size;                       //of the message that the server makes of it
+    char text[1];
+} bot_print_t;
+
+static struct
+{
+    bot_print_t *first, *last;
+    int waiting;                    //bytes in the list
+    int sent;                       //bytes of late, goes down with every frame
+} prints[MAX_CLIENTS];
+
+static void PrintNow(edict_t *ent, int level, const char *str, int size)
+{
+    prints[DF_ENTCLIENT(ent)].sent += size;
+    newgameimport.cprintf(ent, level, "%s", str);
+} //end of the function PrintNow
+
+static void PrintForClient(edict_t *ent, int level, const char *str)
+{
+    int client = DF_ENTCLIENT(ent), size = strlen(str) + 3;
+    bot_print_t *print;
+
+    if (client < 0 || client >= game.maxclients)
+    {
+        newgameimport.cprintf(ent, level, "%s", str); //which is an error, and the engine says so
+        return;
+    } //end if
+    if (!prints[client].first && prints[client].sent + size <= PRINT_BURST)
+    {
+        PrintNow(ent, level, str, size);
+        return;
+    } //end if
+    if (prints[client].waiting + size > PRINT_WAITING) return;
+    print = gi.TagMalloc(sizeof(bot_print_t) + size, TAG_GAME);
+    print->next = NULL;
+    print->level = level;
+    print->size = size;
+    strcpy(print->text, str);
+    if (prints[client].last) prints[client].last->next = print;
+    else prints[client].first = print;
+    prints[client].last = print;
+    prints[client].waiting += size;
+} //end of the function PrintForClient
+
+//something else that has to arrive for sure
+static void PrintsMakeRoom(edict_t *ent, int size)
+{
+    int client = DF_ENTCLIENT(ent);
+
+    if (client >= 0 && client < game.maxclients) prints[client].sent += size;
+} //end of the function PrintsMakeRoom
+
+//somebody else has their place now
+void BotForgetPrints(edict_t *ent)
+{
+    int client = DF_ENTCLIENT(ent);
+    bot_print_t *print;
+
+    while ((print = prints[client].first))
+    {
+        prints[client].first = print->next;
+        gi.TagFree(print);
+    } //end while
+    memset(&prints[client], 0, sizeof(prints[client]));
+} //end of the function BotForgetPrints
+
+//called with every frame
+void BotSendPrints(void)
+{
+    int i;
+    edict_t *ent;
+    bot_print_t *print;
+
+    for (i = 0; i < game.maxclients; i++)
+    {
+        ent = DF_CLIENTENT(i);
+        prints[i].sent = max(prints[i].sent - PRINT_RATE, 0);
+        if (prints[i].first && NobodyThere(ent)) BotForgetPrints(ent);
+        while ((print = prints[i].first))
+        {
+            if (prints[i].sent && prints[i].sent + print->size > PRINT_BURST) break;
+            PrintNow(ent, print->level, print->text, print->size);
+            prints[i].first = print->next;
+            if (!prints[i].first) prints[i].last = NULL;
+            prints[i].waiting -= print->size;
+            gi.TagFree(print);
+        } //end while
+    } //end for
+} //end of the function BotSendPrints
+#else
+#define PrintForClient(ent, level, str) newgameimport.cprintf(ent, level, "%s", str)
+#define PrintsMakeRoom(ent, size)       (void)0
+
+void BotForgetPrints(edict_t *ent)
+{
+} //end of the function BotForgetPrints
+
+void BotSendPrints(void)
+{
+} //end of the function BotSendPrints
+#endif
 //===========================================================================
 //
 // Parameter:               -
@@ -455,9 +581,13 @@ void Bot_cprintf(edict_t *ent, int printlevel, const char *fmt, ...)
         if (printlevel == PRINT_CHAT) BotLib_BotConsoleMessage(ent, CMS_CHAT, str);
         else BotLib_BotConsoleMessage(ent, CMS_NORMAL, str);
     } //end if
-    else if (!ent || !NobodyThere(ent))
+    else if (!ent)
     {
         newgameimport.cprintf(ent, printlevel, "%s", str);
+    } //end else if
+    else if (!NobodyThere(ent))
+    {
+        PrintForClient(ent, printlevel, str);
     } //end else if
 } //end of the function Bot_cprintf
 //===========================================================================
@@ -478,6 +608,7 @@ void Bot_centerprintf(edict_t *ent, const char *fmt, ...)
         va_start(ap, fmt);
         BotFormat(str, sizeof(str), fmt, ap);
         va_end(ap);
+        PrintsMakeRoom(ent, strlen(str) + 2);
         newgameimport.centerprintf(ent,  "%s", str);
     } //end if
 } //end of the function Bot_centerprintf
@@ -507,7 +638,11 @@ void Bot_bprintf(int printlevel, const char *fmt, ...)
         other = &g_edicts[j];
         if (!other->inuse) continue;
         if (!other->client) continue;
-        if (!(other->flags & FL_BOT)) continue;
+        if (!(other->flags & FL_BOT))
+        {
+            PrintsMakeRoom(other, strlen(str) + 3);
+            continue;
+        } //end if
         BotLib_BotConsoleMessage(other, CMS_NORMAL, str);
     } //end for
 } //end of the function Bot_bprintf
@@ -815,6 +950,12 @@ void Bot_unicast(edict_t *ent, qboolean reliable)
         BotClearMessage();
         return;
     } //end else
+    if (NobodyThere(ent))
+    {
+        BotClearMessage();
+        return;
+    } //end if
+    if (reliable) PrintsMakeRoom(ent, networkmessage.writebyte);
     BotWriteMessage(&networkmessage);
     newgameimport.unicast(ent, reliable);
     BotClearMessage();

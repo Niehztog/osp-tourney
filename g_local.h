@@ -1741,7 +1741,7 @@ bool OSP_overtimeWork(int count);
 void     OSP_showTeamScores(edict_t *ent);
 void     OSP_showBIGTeamScores(edict_t *ent);
 void     OSP_show1v1Scores(edict_t *ent);
-void     OSP_sayteam_cmd(edict_t *ent, char *msg);
+void     OSP_sayteam_cmd(edict_t *ent, const char *msg);
 
 void     EnitityListClean(void);    // sic -- the target's own typo, in p_camera.c
 edict_t *NextMap(void);
@@ -1864,6 +1864,7 @@ typedef struct {
     int       osp_before_r030;      // these are what they were, see OSP_dropInvitation
     int       osp_before_r2cc;
     bool      osp_asked;            // whether they are a referee, and has yet to answer
+    int       osp_command_due;      // in osp_frames, see OSP_tooManyCommands
     int       osp_answer_framenum;  // too late, unless they say by then that
                                     // they are a referee
     int       osp_out_frames;       // until a bot may have the place of a client that
@@ -1994,7 +1995,7 @@ struct gclient_s {
     float     osp_t084;
 };
 
-extern  gclient_t   saved_clients[128];
+extern  gclient_t   saved_clients[MAX_CLIENTS];
 
 struct edict_s {
     entity_state_t  s;

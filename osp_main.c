@@ -158,7 +158,7 @@ cvar_t * menu_maxtime;
 cvar_t * power_armor_shield;
 cvar_t * team_hurtself;
 cvar_t * fast_minpbound;
-gclient_t   saved_clients[128];
+gclient_t   saved_clients[MAX_CLIENTS];
 cvar_t * match_readypercent;
 cvar_t * vote_enable_config;
 cvar_t * weapon_initial;
@@ -773,6 +773,8 @@ void OSP_gameInit(void)
 // one without that, so SpawnEntities does it for every level that begins.
 void OSP_levelReset(void)
 {
+    int         i;
+
     if (m_mode)
         sync_stat = 0;
     else
@@ -798,7 +800,11 @@ void OSP_levelReset(void)
     start_suddendeath = 0;
     OSP_clearVotes();
     vote_frametime = 0;
+    // Everybody gets a new number once they have loaded the level, beginning with 0, and
+    // the ones from the last level are in nobody's way.
     maxconn_clients = 0;
+    for (i = 0; i < game.maxclients; i++)
+        game.clients[i].resp.clientid = -1;
     OSP_clearClients();
     reconn_player[0] = 0;
     reconn_index = 2;
@@ -826,13 +832,10 @@ void OSP_endClean(void)
         OSP_SyncRuneState();
     }
 
-    OSP_levelReset();
-    manual_map = 0;
-
     // Snapshot each player's accuracy for the end-of-match report before the
-    // live table is reused.  What is left of the match before goes first: `oldstats`
-    // went on listing everybody who had ever been there, under numbers that nobody
-    // had got since.
+    // live table is reused, and while they still have their numbers.  What is left
+    // of the match before goes first: `oldstats` went on listing everybody who had
+    // ever been there, under numbers that nobody had got since.
     memset(o_acc, 0, sizeof(o_acc));
     for (i = 1; i <= game.maxclients; i++) {
         ent = g_edicts + i;
@@ -847,6 +850,8 @@ void OSP_endClean(void)
         memcpy(&o_acc[clientid], &p_acc[clientid], sizeof(p_acc_t));
     }
 
+    OSP_levelReset();
+    manual_map = 0;
     bots_votedin = 0;
     old_botcount = -1;
 }
@@ -2979,7 +2984,7 @@ void OSP_recoverClient(edict_t *ent, char *userinfo)
     name = Info_ValueForKey(userinfo, "name");
 
     if (!level.intermission_framenum) {
-        for (n = 0; n < maxconn_clients; n++) {
+        for (n = 0; n < min(maxconn_clients, q_countof(saved_clients)); n++) {
             gclient_t   *saved = &saved_clients[n];
 
             if (saved->resp.osp_r214[0] &&
@@ -3004,20 +3009,41 @@ void OSP_recoverClient(edict_t *ent, char *userinfo)
         ent->client->resp.osp_r210 = 0;
 }
 
-// The client-id allocator: hands out `maxconn_clients` and bumps it, but never
-// past the end of saved_clients[].
+// Whether somebody else has this number, in the game or still loading.
+static bool OSP_clientIDTaken(int id, const gclient_t *self)
+{
+    int         i;
+
+    for (i = 0; i < game.maxclients; i++) {
+        if (game.clients + i != self && game.clients[i].pers.connected &&
+            game.clients[i].resp.clientid == id)
+            return true;
+    }
+    return false;
+}
+
+// The client-id allocator: hands out `maxconn_clients` and bumps it.  When all numbers
+// have been used on a level, the one that nobody has had for the longest time is next.
 // gamex86.dll: 1002B2BE..1002B2FD
 // gamei386.so: 00050DE8..00050E25
 void OSP_giveClientID(edict_t *ent)
 {
-    // v2.75 let the counter reach 128 and then handed that out for every
-    // further client, one past saved_clients[]'s last element -- and
-    // OSP_saveClient memcpy's a whole gclient_t through it.  The last slot is
-    // shared instead.
-    if (maxconn_clients >= q_countof(saved_clients))
-        maxconn_clients = q_countof(saved_clients) - 1;
+    // v2.75 let the counter reach 128 and then handed that out for every further
+    // client, one past saved_clients[]'s last element.  Then everybody from the 128th
+    // on had number 127: whoever voted to kick one of them kicked them all, and they
+    // had one line for their accuracy.
+    int         n;
+    int         id;
 
-    ent->client->resp.clientid = maxconn_clients++;
+    for (n = 0; n < q_countof(saved_clients); n++) {
+        id = maxconn_clients++ % q_countof(saved_clients);
+        if (!OSP_clientIDTaken(id, ent->client))
+            break;
+    }
+
+    // What is kept there belongs to whoever had the number before.
+    saved_clients[id].resp.osp_r018 = 12345678;
+    ent->client->resp.clientid = id;
 }
 
 // gamex86.dll: 1002B2FD..1002B345
@@ -3026,7 +3052,7 @@ void OSP_clearClients(void)
 {
     int         i;
 
-    for (i = 0; i < 128; i++) {
+    for (i = 0; i < q_countof(saved_clients); i++) {
         saved_clients[i].resp.osp_r214[0] = 0;
         saved_clients[i].resp.osp_r018 = 12345678;
     }

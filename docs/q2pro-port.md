@@ -614,6 +614,18 @@ here, and so is everything the audit it asked for turned up afterwards.
   Every weapon asks `OSP_accuracyOf` now, and what such a shot does counts for nobody.
 * `oldstats` listed everybody who had ever been in a match on that server, and wrote
   the fifth and the sixth name as one word.
+* From the 128th connection on a level, everybody had number 127. A vote to kick one of
+  them kicked them all, `accuracy` showed one line for all of them, and whoever dropped
+  out of a match could come back as somebody else. There are as many numbers as clients
+  now, and one that nobody has is used again.
+* Yamagi Quake II and id's own server call `ClientBegin` whenever a client sends `begin`.
+  That took a player out of a fight, unharmed and as often as they liked, and counted
+  them once more each time. Those servers also pass on the commands of a client that is
+  still loading: it could `join` and be counted as playing without being there, and vote
+  twice. And when a client connects again before the server has missed it, id's server
+  gives it its old place without a word to the game, which then had the player twice: in
+  the count, in their team and in the line for the next duel. `ClientConnect` ends the
+  old session first, and the other two are ignored, as they always were on Q2PRO.
 * `vote addbots 2147483647` ended the server once one bot had been voted in. What fits was
   compared with the sum of both numbers, which is negative then, and the server set about
   adding two billion bots.
@@ -652,6 +664,15 @@ here, and so is everything the audit it asked for turned up afterwards.
 * `r_kick 3vil` was for whoever had number 3 if nobody had that name, and a name in quotes
   was never found by `r_kick`, `r_ban`, `invite`, `kickplayer` and the others that take
   everything behind them as the name.
+* One client could empty a server that is not Q2PRO. A team with another name, somebody who
+  goes to watch and comes back, a message to the team: everybody hears of it, and nothing
+  limited how often. Id's server and Yamagi's keep 1384 bytes for what has to arrive, and
+  drop whoever is to get more. 400 commands took a third of a second, and then nobody was
+  left. A client has eight of these commands at once and three a second after that now
+  (`OSP_tooManyCommands`). What one does while playing is not limited.
+* The same 1384 bytes were too few for a long list: `r_banlist` with sixty entries or
+  `vote map` with as many maps got whoever asked for it dropped as "overflowed". On those
+  servers what does not fit at once goes out over the next frames (`PrintForClient`).
 * In a pause lava and slime went on burning those who stood in them, until they were dead,
   and the last seconds of a powerup could be heard ten times a second. Everybody really
   stands still now.
@@ -666,6 +687,9 @@ here, and so is everything the audit it asked for turned up afterwards.
   whoever watched by then went into the next match with their frags of this one.
   `r_allnotready` in the middle of a match is `r_stopmatch` now: it left the score of the
   teams. `sv allnotready` in free play led to a warmup without an end.
+* `say_team` looked up what is near somebody, and whom they see, as often as a message asked
+  for it, which could be a few hundred times. A `%` at the end read on behind the message,
+  and one that belongs to no word disappeared.
 * `invprev` with nothing selected looked in front of the inventory, and `invuse` took that
   for an item that one has. `give` crashed the server if the item is not allowed there.
 * The waiting line of 1v1 had room for 25. Whoever connected when it was full was not in it

@@ -2997,7 +2997,7 @@ static void sayteam_location(edict_t *who, char *buf)
             (cansee && loc_names[i].priority < hotindex)) {
             hot = what;
             hotdist = newdist;
-            hotindex = i;
+            hotindex = loc_names[i].priority;
             hotsee = loc_CanSee(hot, who);
         }
     }
@@ -3176,91 +3176,60 @@ static void sayteam_sight(edict_t *who, char *buf)
 // send the result to everyone on the caller's team.
 // gamex86.dll: 1003EF69..1003F349
 // gamei386.so: 0006C450..0006C979
-void OSP_sayteam_cmd(edict_t *ent, char *msg)
+void OSP_sayteam_cmd(edict_t *ent, const char *msg)
 {
-    char    outmsg[1024];
-    char    scratch[1024];
-    char    tmp[2048];
+    static const struct {
+        char    letter;
+        void    (*say)(edict_t *who, char *buf);
+    } words[] = {
+        { 'l', sayteam_location }, { 'a', sayteam_armor }, { 'h', sayteam_health },
+        { 'w', sayteam_weapon }, { 'n', sayteam_sight }, { 'r', sayteam_runes },
+        { 't', sayteam_runes }
+    };
+    char    said[q_countof(words)][OSP_SAYTEAM_BUF];
+    char    outmsg[256];
     char    *p;
+    size_t  len;
     int     t;
     edict_t *cp;
 
-    outmsg[0] = 0;
+    for (t = 0; t < q_countof(words); t++)
+        said[t][0] = 0;
 
+    len = strlen(msg);
     if (*msg == '"') {
-        msg[strlen(msg) - 1] = 0;
         msg++;
+        len--;
+        if (len && msg[len - 1] == '"')
+            len--;
     }
 
-    for (p = outmsg; *msg && (p - outmsg) < sizeof(outmsg) - 1; msg++) {
-        if (*msg == '%') {
-            switch (*++msg) {
-            case 'l':
-            case 'L':
-                sayteam_location(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 'a':
-            case 'A':
-                sayteam_armor(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 'h':
-            case 'H':
-                sayteam_health(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 'w':
-            case 'W':
-                sayteam_weapon(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 'n':
-            case 'N':
-                sayteam_sight(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 'r':
-            case 'R':
-                sayteam_runes(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            case 't':
-            case 'T':
-                sayteam_runes(ent, scratch);
-                p += Q_strlcpy(p, scratch, outmsg + sizeof(outmsg) - p);
-                if (p > outmsg + sizeof(outmsg) - 1)
-                    p = outmsg + sizeof(outmsg) - 1;
-                break;
-
-            default:
-                *p++ = *msg;
-            }
-        } else
+    // v2.75 took a '%' at the end of a message for the beginning of a word, and read on
+    // behind the end.
+    for (p = outmsg; len && p < outmsg + sizeof(outmsg) - 1; msg++, len--) {
+        if (*msg != '%' || len < 2) {
             *p++ = *msg;
+            continue;
+        }
+
+        for (t = 0; t < q_countof(words); t++)
+            if (Q_tolower(msg[1]) == words[t].letter)
+                break;
+        if (t == q_countof(words)) {
+            *p++ = *msg;    // it is what it looks like
+            continue;
+        }
+
+        // Each of them is looked up once.  What is near somebody, and whom they can
+        // see, takes some time, and a message has room for it a few hundred times.
+        if (!said[t][0])
+            words[t].say(ent, said[t]);
+        Q_strlcpy(p, said[t], outmsg + sizeof(outmsg) - p);
+        p += strlen(p);
+        msg++;
+        len--;
     }
     *p = 0;
-
-    Q_snprintf(tmp, sizeof(tmp), "(%s): %s\n", ent->client->pers.netname,
-               outmsg);
 
     for (t = 1; t <= game.maxclients; t++) {
         cp = g_edicts + t;
@@ -3268,7 +3237,7 @@ void OSP_sayteam_cmd(edict_t *ent, char *msg)
         if (!cp->inuse || !cp->client)
             continue;
         if (cp->client->resp.team == ent->client->resp.team)
-            gi.cprintf(cp, PRINT_CHAT, "%s", tmp);
+            gi.cprintf(cp, PRINT_CHAT, "(%s): %s\n", ent->client->pers.netname, outmsg);
     }
 }
 

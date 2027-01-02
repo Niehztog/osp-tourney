@@ -1797,6 +1797,18 @@ qboolean ClientConnect(edict_t *ent, char *userinfo)
             return false;
     }
 
+    // Somebody is still playing in this place.  They have lost their connection, and
+    // connect again before the server has noticed: id's own server, and Yamagi's for a
+    // client on the same computer, gives them their old place then, and says nothing of it.
+    // v2.75 counted them twice from then on, and they stayed in the team, and in the line
+    // of 1v1, a second time.  The server has nobody to send anything to just now.
+    if (ent->inuse) {
+        replacedclient = ent;
+        ClientDisconnect(ent);
+        replacedclient = NULL;
+    }
+    BotForgetPrints(ent);
+
     // check to see if they are on the banned IP list
     value = Info_ValueForKey(userinfo, "ip");
     if (SV_FilterPacket(value)) {
