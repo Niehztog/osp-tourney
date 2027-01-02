@@ -1374,6 +1374,7 @@ static void ClientBeginDeathmatch(edict_t *ent)
     if (m_mode > 0 && !ent->osp_e39c && !(ent->flags & FL_OSP_NOCMD)) {
         gi.WriteByte(svc_stufftext);
         gi.WriteString("cmd _is_referee $ref_status $ref_passwd\n");
+        ent->client->resp.osp_asked = true;
         gi.unicast(ent, true);
     }
 
@@ -1500,6 +1501,9 @@ to be placed into the game.  This will happen every level load.
 void ClientBegin(edict_t *ent)
 {
     ent->client = game.clients + (ent - g_edicts - 1);
+    if (OSP_isOut(ent))
+        return;
+
     ent->client->resp.osp_r024 = 0;
 
     // If the duel they were coming back to ended while they were loading, their
@@ -1615,6 +1619,9 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
     unsigned    i;
     int     playernum;
 
+    if (OSP_isOut(ent))
+        return;
+
     tnum = ent->client->resp.team;
     didskin = 0;
 
@@ -1633,7 +1640,8 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
     }
 
     s = Info_ValueForKey(userinfo, "name");
-    if (OSP_playerAllow(s, userinfo) ||
+    if (OSP_playerAllow(s, userinfo, ent->client->pers.connected ?
+                        ent->osp_e37c : Info_ValueForKey(userinfo, "ip")) ||
         (!m_mode && ent->osp_infochange_framenum > level.framenum))
         s = ent->client->pers.netname;
     else
@@ -1791,7 +1799,7 @@ qboolean ClientConnect(edict_t *ent, char *userinfo)
     }
 
     value = Info_ValueForKey(userinfo, "name");
-    idx = OSP_playerAllow(value, userinfo);
+    idx = OSP_playerAllow(value, userinfo, Info_ValueForKey(userinfo, "ip"));
     if (idx) {
         if (idx < 0) {
             value = Info_ValueForKey(userinfo, "name");
@@ -1869,16 +1877,12 @@ qboolean ClientConnect(edict_t *ent, char *userinfo)
     if (ent->flags & FL_OSP_BOT) {
         Q_strlcpy(addr, "SERVER_BOT", sizeof(addr));
     } else {
-        value = Info_ValueForKey(userinfo, "ip");
-        Q_strlcpy(addr, value, sizeof(addr));
-        value = strchr(addr, ':');
-        if (value)
-            *value = 0;
+        OSP_plainAddress(addr, Info_ValueForKey(userinfo, "ip"), sizeof(addr));
     }
 
     gi.dprintf("(%s connected from %s)\n", ent->client->pers.netname, addr);
-    // osp_e37c is 32 bytes and the referee flag is the next field along, so
-    // an address too long for it used to hand out referee status
+    // the referee flag is the next field along, so an address that was too long for
+    // the 32 bytes that this had used to hand out referee status
     Q_strlcpy(ent->osp_e37c, addr, sizeof(ent->osp_e37c));
     if (server_log) {
         char    date[64];
@@ -1915,6 +1919,14 @@ void ClientDisconnect(edict_t *ent)
 
     if (!ent->client)
         return;
+
+    // The server says that somebody who was thrown out is gone now.  v2.75 had them
+    // leave a second time, without a name.
+    if (OSP_isOut(ent)) {
+        ent->client->resp.osp_r07c[0] = 0;
+        ent->client->resp.osp_out_frames = 0;
+        return;
+    }
 
     if (server_log) {
         OSP_Stats_DateString(when, sizeof(when));
@@ -1981,6 +1993,8 @@ void ClientDisconnect(edict_t *ent)
     ent->client->update_chase = false;
     ent->client->osp_t040 = 0;
     ent->client->resp.osp_r0f4[0] = 0;
+    if (ent->client->resp.osp_r07c[0] && !(ent->flags & FL_OSP_BOT))
+        ent->client->resp.osp_out_frames = 6 * BASE_FRAMERATE;  // five to go by themselves
 
     if ((int)client_recover->value && state == ENTERED_ENTERED &&
         sync_stat > 2 && !ent->client->resp.osp_r07c[0] &&
@@ -2137,6 +2151,9 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
     edict_t *other;
     int     i, j;
     pmove_t pm;
+
+    if (OSP_isOut(ent))
+        return;
 
     if (match_paused < 2) {
         // *** THE FL_BOTINPUT TEST BELONGS TO BOTS, AND ONLY TO BOTS. ***

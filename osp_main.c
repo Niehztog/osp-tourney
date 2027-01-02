@@ -2987,11 +2987,21 @@ void OSP_consoleStamp(void)
         OSP_logAdminLog("Date: %s", tmp);
 }
 
+// Everything behind a command, for a name that may have spaces in it.  The engine leaves the
+// quotes around it, and v2.75 then looked for somebody who had them in their name.
+char *OSP_args(void)
+{
+    static char text[MAX_STRING_CHARS];
+
+    Q_strlcpy(text, gi.args(), sizeof(text));
+    return COM_StripQuotes(text);
+}
+
 // Look a player up by name first and by client id second.  "0" and "00" have
 // to be tested explicitly because Q_atoi() cannot tell them from a failed parse.
 // gamex86.dll: 1002B3D8..1002B4EA
 // gamei386.so: 00050F1C..00051035
-edict_t *OSP_findPlayer(char *name)
+edict_t *OSP_findPlayer(const char *name)
 {
     edict_t     *ent;
     int         i;
@@ -3006,9 +3016,11 @@ edict_t *OSP_findPlayer(char *name)
         return ent;
     }
 
-    pid = Q_atoi(name);
-    if (!pid && Q_stricmp(name, "0") && Q_stricmp(name, "00"))
+    // v2.75 took the number that a name begins with: with "3vil" gone, `r_kick 3vil` was
+    // for whoever had number 3.
+    if (!COM_IsUint(name))
         return NULL;
+    pid = Q_atoi(name);
 
     for (i = 1; i <= game.maxclients; i++) {
         ent = g_edicts + i;
@@ -3110,21 +3122,14 @@ void OSP_logAdminLog(char *fmt, ...)
 // gamei386.so: 000513B4..0005142F
 void OSP_getPlayerAddr(edict_t *ent)
 {
-    char        buf[128];
-    char        *p;
-
     if (ent->osp_e37c[0])
         return;
 
-    p = Info_ValueForKey(ent->client->pers.userinfo, "ip");
-    Q_strlcpy(buf, p, sizeof(buf));
-    p = strchr(buf, ':');
-    if (p)
-        *p = 0;
-    // osp_e37c is 32 bytes and osp_e39c -- the referee flag -- is the field
+    // osp_e37c had 32 bytes and osp_e39c -- the referee flag -- is the field
     // right behind it, so an address that did not fit used to hand out
     // referee status.  An IPv6 literal is long enough to do it.
-    Q_strlcpy(ent->osp_e37c, buf, sizeof(ent->osp_e37c));
+    OSP_plainAddress(ent->osp_e37c, Info_ValueForKey(ent->client->pers.userinfo, "ip"),
+                     sizeof(ent->osp_e37c));
 }
 
 // A muzzle-flash-channel sound played on the player themselves.  In 1v1 with a

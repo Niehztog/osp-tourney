@@ -995,7 +995,7 @@ void ClientCommand(edict_t *ent)
     char        *cmdstr;
     const gitem_t   *it;
 
-    if (!ent->client)
+    if (!ent->client || OSP_isOut(ent))
         return;
 
     cmdstr = gi.argv(0);

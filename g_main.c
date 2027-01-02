@@ -518,6 +518,8 @@ static void G_RunFrame(void)
     int     i;
     edict_t *ent;
 
+    OSP_dropThrownOut();
+
     if (match_paused < 2) {
         level.framenum++;
         level.time = level.framenum * FRAMETIME;

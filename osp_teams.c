@@ -1111,7 +1111,7 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
     if (name)
         Q_strlcpy(teamname, name, sizeof(teamname));
     else
-        Q_strlcpy(teamname, gi.args(), 16);
+        Q_strlcpy(teamname, OSP_args(), 16);
 
     if (who_paused == -2) {
         gi.cprintf(ent, PRINT_HIGH, "Sorry, cannot join on a forced pause.\n");
@@ -1272,9 +1272,9 @@ void OSP_teaminvite_cmd(edict_t *ent)
         return;
     }
 
-    target = OSP_findPlayer(gi.args());
+    target = OSP_findPlayer(OSP_args());
     if (!target) {
-        gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" is not logged on.\n", gi.args());
+        gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" is not logged on.\n", OSP_args());
         return;
     }
     if (target == ent) {
@@ -1359,13 +1359,13 @@ void OSP_lockteam_cmd(edict_t *ent)
         }
 
         if (gi.argc() > 1) {
-            if (!Q_stricmp(gi.args(), teams[0].netname))
+            if (!Q_stricmp(OSP_args(), teams[0].netname))
                 team = 0;
-            else if (!Q_stricmp(gi.args(), teams[1].netname))
+            else if (!Q_stricmp(OSP_args(), teams[1].netname))
                 team = 1;
             else {
                 gi.cprintf(ent, PRINT_HIGH,
-                           "Ref (lockteam): unknown team \"%s\"\n", gi.args());
+                           "Ref (lockteam): unknown team \"%s\"\n", OSP_args());
                 return;
             }
         }
@@ -1402,13 +1402,13 @@ void OSP_unlockteam_cmd(edict_t *ent)
         }
 
         if (gi.argc() > 1) {
-            if (!Q_stricmp(gi.args(), teams[0].netname))
+            if (!Q_stricmp(OSP_args(), teams[0].netname))
                 team = 0;
-            else if (!Q_stricmp(gi.args(), teams[1].netname))
+            else if (!Q_stricmp(OSP_args(), teams[1].netname))
                 team = 1;
             else {
                 gi.cprintf(ent, PRINT_HIGH,
-                           "Ref (unlockteam): unknown team \"%s\"\n", gi.args());
+                           "Ref (unlockteam): unknown team \"%s\"\n", OSP_args());
                 return;
             }
         }
@@ -1451,13 +1451,13 @@ void OSP_readyteam_cmd(edict_t *ent)
             gi.cprintf(ent, PRINT_HIGH, "Ref: Usage: readyteam <teamname>\n");
             return;
         }
-        if (!Q_stricmp(gi.args(), teams[0].netname))
+        if (!Q_stricmp(OSP_args(), teams[0].netname))
             teamidx = 0;
-        else if (!Q_stricmp(gi.args(), teams[1].netname))
+        else if (!Q_stricmp(OSP_args(), teams[1].netname))
             teamidx = 1;
         else {
             gi.cprintf(ent, PRINT_HIGH,
-                       "Ref (readyteam): unknown team \"%s\"\n", gi.args());
+                       "Ref (readyteam): unknown team \"%s\"\n", OSP_args());
             return;
         }
     }
@@ -1510,12 +1510,12 @@ void OSP_notreadyteam_cmd(edict_t *ent)
                        "Ref (notreadyteam): Usage: notreadyteam <teamname>\n");
             return;
         }
-        if (!Q_stricmp(gi.args(), teams[0].netname))
+        if (!Q_stricmp(OSP_args(), teams[0].netname))
             teamidx = 0;
-        else if (!Q_stricmp(gi.args(), teams[1].netname))
+        else if (!Q_stricmp(OSP_args(), teams[1].netname))
             teamidx = 1;
         else {
-            gi.cprintf(ent, PRINT_HIGH, "Ref: unknown team \"%s\"\n", gi.args());
+            gi.cprintf(ent, PRINT_HIGH, "Ref: unknown team \"%s\"\n", OSP_args());
             return;
         }
     }
@@ -1592,14 +1592,14 @@ void OSP_captain_cmd(edict_t *ent)
         return;
     }
 
-    // A captain handing the job over names the new captain in gi.args().
+    // A captain handing the job over names the new captain in OSP_args().
     if (ent->client->resp.osp_r2c4 && gi.argc() > 1) {
         for (i = 1; i <= game.maxclients; i++) {
             other = g_edicts + i;
             if (!other->inuse || !other->client ||
                 other->client->resp.team != tnum ||
                 other->client->resp.entered != ENTERED_ENTERED ||
-                Q_stricmp(gi.args(), other->client->pers.netname))
+                Q_stricmp(OSP_args(), other->client->pers.netname))
                 continue;
 
             gi.cprintf(ent, PRINT_HIGH, "Team captain is now \"%s\"\n",
@@ -1610,7 +1610,7 @@ void OSP_captain_cmd(edict_t *ent)
             return;
         }
         gi.cprintf(ent, PRINT_HIGH, "\"%s\" is not on team %s.\n",
-                   gi.args(), teams[tnum].netname);
+                   OSP_args(), teams[tnum].netname);
         return;
     }
 
@@ -1710,7 +1710,7 @@ void OSP_kickplayer_cmd(edict_t *ent)
     }
 
     if (ent->client->resp.osp_r2c4)
-        Q_strlcpy(pname, gi.args(), sizeof(pname));
+        Q_strlcpy(pname, OSP_args(), sizeof(pname));
     else {
         if (!Q_stricmp(gi.argv(1), teams[0].netname))
             tnum = 0;

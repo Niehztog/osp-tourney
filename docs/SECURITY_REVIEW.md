@@ -78,8 +78,16 @@ otherwise addressed on this branch:
 - Referee password checks use a full `strcmp`, not a prefix compare. A server with
   `referee_enable 1` and no `referee_password` crashed when somebody connected.
 - Bot-count votes reject negative counts.
+- Anybody could write lines of their own into the administrator's log, with a line break
+  in a wrong password.
+- A name that `players.txt` keeps for an address could be had from any other one: a client
+  only had to say that it had that address, after it had connected.
 - `OSP_playerAllow` matches addresses with the boundary-aware `OSP_addrMatch`
   (no `1.2.3.4` → `1.2.3.40` over-ban) and scans every client slot.
+- A client that was kicked or banned, but did not disconnect as it was told to,
+  could still use every command and get back into the game on servers that do not
+  drop it themselves, like Yamagi Quake II. The game ignores it now, and has the
+  server drop it after five seconds.
 - The concealed userinfo-prefix "bot" auto-ban is removed; `bot_watch` gates on
   the real bot flags instead.
 - The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.

@@ -335,9 +335,17 @@ here, and so is everything the audit it asked for turned up afterwards.
     in that one, with the score from the last.
   * `ClientBegin` empties a player's record once they are back. It used to stay,
     and gave the same place and score to whoever came next under that name.
-  * `OSP_throwOut` keeps no record of somebody who is kicked by a vote, a referee
-    or the mod itself under `match_latejoin 0`. The server's own `kick` is a lost
-    connection like any other to the game.
+  * `OSP_throwOut` keeps no record of somebody who is kicked.
+* A player who was kicked by a vote, a referee or the mod itself counted as one who
+  had dropped out. With `team_duelrecover 1` the game stopped to wait for them if
+  they were in a duel or the last on their team, and they got their place and their
+  score back by connecting again. `OSP_throwOut` marks them the way a ban always
+  has, so there is nothing to come back to. The server's own `kick` is a lost
+  connection like any other to the game.
+* `r_kick` and the referee menu have a player leave the game before they kick them,
+  by calling `OSP_startObserve`. That put somebody who was only watching into the
+  game instead, and with `client_recover 1` they usually had that place when they
+  connected again. They are kicked from where they are now.
 * `kickplayer` calls `OSP_startObserve` as well, to take somebody off their team.
   While a match is running, that refuses whoever is injured: everybody read that the
   player had been removed, and they played on in the team. `OSP_makeObserver` takes
@@ -358,6 +366,17 @@ here, and so is everything the audit it asked for turned up afterwards.
     default. The mod sets both for everybody who joins a team, so whoever had been on a
     locked one got in as long as the other one was not locked.
   * If the team that was not locked was full, `OSP_addTeamMember` put one more on it.
+* The mod kicks or bans somebody by sending their client `svc_disconnect`, and takes
+  them for gone. Q2PRO drops whoever is sent that. Yamagi Quake II leaves it to the
+  client, and one that stayed still had a say: it could talk, it got back into the
+  game with `observe` or `team <name>`, and it was there again after a map change.
+  If a bot was given its place, the client spoke as that bot. The game ignores
+  whoever is out (`OSP_isOut`) now, and has the server drop those who are still
+  there after five seconds (`OSP_dropThrownOut`).
+* The server reports when somebody who was kicked is gone, and `ClientDisconnect` had
+  them leave a second time then. Everybody was told that " wimped out and left.",
+  without a name, and it was in the admin log and the statistics as well. They leave
+  only once now.
 * `match_latejoin 0` and `1` close a match to everybody who is not in it when it
   begins, but only `join` in match FFA and two rows of the menus, "Join <team>" and
   "Enter the Game", went by that. Whoever was watching got in with `observe`, by
@@ -434,6 +453,28 @@ here, and so is everything the audit it asked for turned up afterwards.
   bot's, with a skin indexed by the client loop counter rather than by the
   team — walking off the end of `teams[]` for every client past the second.
 
+* `r_banaddr ""` threw everybody off the server, the referee included, because every
+  address begins with nothing. `r_unbanaddr ""` took every ban off the list that had only a
+  name. And `r_banaddr 1.2.3.4` threw out 1.2.3.40 as well, which could connect again.
+* With `player_ban 1` the list has those who may come in, and `r_ban` put the banned player
+  into it. What a referee adds is a ban in both modes now. It also stays when the list is
+  read again with `sv playerlist` or `player_reload`, and somebody who is on the list already
+  goes as well.
+* Nobody's address was ever found in the list, or in that of `sv addip`, on a Yamagi
+  Quake II server, which writes `[1.2.3.4]:27901`. With IPv6 every client had the same one,
+  `[2001`, so that a ban was for all of them. `OSP_plainAddress` knows the ways in which the
+  servers write an address.
+* Only the first 50 lines of `players.txt` were read, without a word about the rest, although
+  there is room for 200. `r_banlist` showed referees the players' passwords.
+* The server asks every client whether it is a referee, and took any number of answers.
+  Passwords could be tried out that way without a trace in the log. It takes one now.
+* `r_kick 3vil` was for whoever had number 3 if nobody had that name, and a name in quotes
+  was never found by `r_kick`, `r_ban`, `invite`, `kickplayer` and the others that take
+  everything behind them as the name.
+* A name in `players.txt` that is reserved for an address was for anybody who claimed to
+  have it. The server writes the address of a client into its userinfo when it connects,
+  but v2.75 also read it there when somebody changed their name, and then the userinfo is
+  what the client has sent. The address from the time they connected counts now.
 **`match_mode` was never range-checked.** It selects the ruleset and only 0..3
 exist, but all three of its read sites took `(int)match_mode->value` raw and the
 mode chain in `OSP_gameInit` ended in a catch-all `else`. Anything outside the

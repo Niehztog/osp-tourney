@@ -314,7 +314,10 @@ set bots_warmuptime 0
 //		all relevant info intact (frags, deaths, etc.).  If their
 //		place on the team has been taken, they come back as an
 //		observer.  This option MUST be set to enable the
-//		team_duelrecover option, found below.
+//		team_duelrecover option, found below.  No place is kept for
+//		clients who were kicked by a vote, a referee or the mod
+//		itself.  (The server's own "kick" looks like a lost
+//		connection to the mod.)
 //
 set client_botdetect 1
 set client_deathweapdrop 1
@@ -422,10 +425,8 @@ set sl_log_logbots 1
 // match_latejoin:
 //	Allow clients to join after a "synced" match has already begun.
 //	  0 = late-connecting clients can NOT join.  Clients who dropped out of
-//	      the match can still come back if client_recover is set, but not
-//	      after being kicked by a vote, a referee or the mod itself.  (The
-//	      server's own "kick" looks like a lost connection to the mod.)
-//	      Referees can connect at any time if referee_enable is set.
+//	      the match can still come back if client_recover is set, and
+//	      referees can connect at any time if referee_enable is.
 //	  1 = tardy clients can connect but observe only.
 //	* 2 = tardy clients can connect but may only enter a match if they are
 //	      "invited" or a team is unlocked (i.e. teams are auto-locked at the

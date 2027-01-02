@@ -108,11 +108,18 @@ bool SV_FilterPacket(char *from)
         unsigned u32;
     } m;
     char *p;
+    char addr[MAX_ADDRESS];
 
     m.u32 = 0;
 
+    // Yamagi's server has the address in brackets, and nobody was ever in this list there.
+    OSP_plainAddress(addr, from, sizeof(addr));
+    // Nor can anybody be with an IPv6 address, for a mask has four numbers.
+    if (strchr(addr, ':'))
+        return (int)!filterban->value;
+
     i = 0;
-    p = from;
+    p = addr;
     while (*p && i < 4) {
         m.b[i] = 0;
         while (*p >= '0' && *p <= '9') {

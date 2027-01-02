@@ -1173,18 +1173,40 @@ void OSP_quad_vote(void)
     OSP_setShowParams();
 }
 
-// Disconnects a player whom the server does not want.  With match_latejoin 0 that
-// is until the match is over: they did not drop out, so no place is kept for them.
+// Disconnects a player whom the server does not want.  They did not drop out, so no
+// place is kept for them and the game does not wait for them to come back.
 void OSP_throwOut(edict_t *ent)
 {
-    if (sync_stat == 4 && !(int)match_latejoin->value) {
-        ent->client->resp.osp_r07c[0] = 1;
-        OSP_forgetClient(ent);
-    }
+    ent->client->resp.osp_r07c[0] = 1;
+    OSP_forgetClient(ent);
 
     gi.WriteByte(svc_disconnect);
     gi.unicast(ent, true);
     ClientDisconnect(ent);
+}
+
+// Whether somebody has been thrown out and is still connected, as far as anybody
+// knows.  It is up to their client to go.  Q2PRO drops one that does not, but to
+// other servers it is a client like any other, so nothing it sends may count.
+bool OSP_isOut(edict_t *ent)
+{
+    return !ent->inuse && ent->client->resp.osp_r07c[0];
+}
+
+// Has the server drop whoever did not go in the time ClientDisconnect gave them.
+// Counted in frames that also run while a match is paused, and across a map change.
+void OSP_dropThrownOut(void)
+{
+    int     i;
+
+    for (i = 0; i < game.maxclients; i++) {
+        client_respawn_t    *resp = &game.clients[i].resp;
+
+        // The server gets round to it a frame later.  Their place stays taken for
+        // another second, or a bot could get it first and be dropped with them.
+        if (resp->osp_out_frames && --resp->osp_out_frames == BASE_FRAMERATE)
+            gi.AddCommandString(va("kick %d\n", i));
+    }
 }
 
 // Sends away somebody who came after the match had begun, which match_latejoin 0
@@ -1983,6 +2005,13 @@ bool OSP_takesReferees(void)
 // gamei386.so: 0005A5A4..0005A774
 void OSP_isreferee_cmd(edict_t *ent)
 {
+    // This is the answer to a question, and the question is asked once a level.  v2.75
+    // took any number of answers, so that somebody could try out passwords as fast as the
+    // server reads, and nothing in the log said so.
+    if (!ent->client->resp.osp_asked)
+        return;
+    ent->client->resp.osp_asked = false;
+
     if (!OSP_takesReferees()) {
         if (gi.argc() == 3)
             gi.cprintf(ent, PRINT_HIGH, "Referee status disabled.\n");
@@ -2006,6 +2035,12 @@ void OSP_isreferee_cmd(edict_t *ent)
     // wanted: compare the whole string and just decline.
     if (strcmp(referee_password->string, gi.argv(2))) {
         ent->osp_e39c = 0;
+        if (server_log) {
+            OSP_getPlayerAddr(ent);
+            OSP_logAdminLog("Referee_Fail: %s (%s) [%s]",
+                            ent->client->pers.netname, gi.argv(2),
+                            ent->osp_e37c);
+        }
         return;
     }
 
@@ -2143,10 +2178,10 @@ void OSP_rkick_cmd(edict_t *ent)
         return;
     }
 
-    victim = OSP_findPlayer(gi.args());
+    victim = OSP_findPlayer(OSP_args());
     if (!victim) {
         gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" is not logged on.\n",
-                   gi.args());
+                   OSP_args());
         return;
     }
 
@@ -2174,7 +2209,9 @@ void OSP_rkick_cmd(edict_t *ent)
         return;
     }
 
-    OSP_startObserve(victim);
+    // `observe` would put somebody who is watching into the game.
+    if (victim->client->resp.entered == ENTERED_ENTERED)
+        OSP_startObserve(victim);
     OSP_throwOut(victim);
 }
 
@@ -2376,9 +2413,13 @@ void OSP_rban_cmd(edict_t *ent, char *who)
                        "Usage: r_ban <player_name|player_id>\n");
             return;
         }
-        Q_strlcpy(bname, gi.args(), sizeof(bname));
+        Q_strlcpy(bname, OSP_args(), sizeof(bname));
     } else
         Q_strlcpy(bname, who, sizeof(bname));
+    if (!bname[0]) {
+        gi.cprintf(ent, PRINT_HIGH, "Usage: r_ban <player_name|player_id>\n");
+        return;
+    }
     victim = OSP_findPlayer(bname);
 
     if (!victim) {
@@ -2411,49 +2452,43 @@ void OSP_rban_cmd(edict_t *ent, char *who)
     Q_strlcpy(bname, victim->client->pers.netname, sizeof(bname));
     OSP_getPlayerAddr(victim);
     ret = OSP_addBan(bname, victim->osp_e37c);
-    if (!ret) {
-        gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" already in ban list!\n",
-                   bname);
-        return;
-    }
     if (ret == -1) {
         gi.cprintf(ent, PRINT_HIGH, "Ban list full, player \"%s\" not added!\n",
                    bname);
         return;
     }
-    if (ret == -2) {
+    // Whoever is on the list goes, and it doesn't matter since when, or that there was no
+    // room for their address.  v2.75 let them play on.
+    if (!ret)
+        gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" already in ban list!\n",
+                   bname);
+    else if (ret == -2)
         gi.cprintf(ent, PRINT_HIGH,
                    "Ban list full, player \"%s\" added, but not address!\n",
                    bname);
-        return;
-    }
-
-    gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" added to ban list.\n", bname);
+    else
+        gi.cprintf(ent, PRINT_HIGH, "Player \"%s\" added to ban list.\n", bname);
     if (server_log)
         OSP_logAdminLog("Referee_Ban: %s -> %s [%s]",
                         ent->client->pers.netname, bname, victim->osp_e37c);
     gi.bprintf(PRINT_CHAT, "%s has been banned!\n", bname);
-    victim->client->resp.osp_r07c[0] = 1;
-    gi.WriteByte(svc_disconnect);
-    gi.unicast(victim, true);
-    ClientDisconnect(victim);
+    OSP_throwOut(victim);
 }
 
 // gamex86.dll: 10023059..10023203
 // gamei386.so: 0005B78C..0005B955
 void OSP_rbanaddr_cmd(edict_t *ent)
 {
-    char        banip[16];
+    char        banip[MAX_ADDRESS];
     edict_t     *e;
     int         i;
-    char        *cliaddr;
 
-    if (gi.argc() < 2) {
+    OSP_plainAddress(banip, gi.argv(1), sizeof(banip));
+    if (!banip[0] || strspn(banip, "0123456789abcdefABCDEF.:") != strlen(banip)) {
         gi.cprintf(ent, PRINT_HIGH, "Usage: r_banaddr <address>\n");
         return;
     }
 
-    Q_strlcpy(banip, gi.argv(1), sizeof(banip));
     i = OSP_addBan(NULL, banip);
     if (!i) {
         gi.cprintf(ent, PRINT_HIGH, "Address \"%s\" already in ban list!\n",
@@ -2467,25 +2502,25 @@ void OSP_rbanaddr_cmd(edict_t *ent)
     }
 
     gi.cprintf(ent, PRINT_HIGH, "Address \"%s\" added to ban list.\n", banip);
+    if (server_log)
+        OSP_logAdminLog("Referee_BanAddress: %s -> %s",
+                        ent->client->pers.netname, banip);
 
+    // Those go that the list would turn away, and no others: v2.75 threw out 1.2.3.40
+    // together with 1.2.3.4.  The referee stays in any case, to take it back.
     for (i = 1; i <= game.maxclients; i++) {
         e = g_edicts + i;
-        if (!e->inuse || !e->client || !e->client->pers.connected)
+        if (e == ent || !e->inuse || !e->client || !e->client->pers.connected ||
+            (e->flags & FL_OSP_BOT))
             continue;
 
-        cliaddr = e->osp_e37c;
+        OSP_getPlayerAddr(e);
+        if (!OSP_addrMatch(e->osp_e37c, banip))
+            continue;
 
-        if (strstr(cliaddr, banip) == cliaddr) {
-            gi.bprintf(PRINT_CHAT, "%s has been banned!\n",
-                       e->client->pers.netname);
-            e->client->resp.osp_r07c[0] = 1;
-            gi.WriteByte(svc_disconnect);
-            gi.unicast(e, true);
-            ClientDisconnect(e);
-        }
-        if (server_log)
-            OSP_logAdminLog("Referee_BanAddress: %s -> %s",
-                            ent->client->pers.netname, banip);
+        gi.bprintf(PRINT_CHAT, "%s has been banned!\n",
+                   e->client->pers.netname);
+        OSP_throwOut(e);
     }
 }
 
@@ -2495,18 +2530,18 @@ void OSP_runban_cmd(edict_t *ent)
 {
     char        name[16];
 
-    if (gi.argc() < 2) {
+    Q_strlcpy(name, OSP_args(), sizeof(name));
+    if (!name[0]) {
         gi.cprintf(ent, PRINT_HIGH, "Usage: r_unban <player_name>\n");
         return;
     }
 
-    Q_strlcpy(name, gi.args(), sizeof(name));
     if (OSP_removeBan(name, NULL)) {
         gi.cprintf(ent, PRINT_HIGH, "Playername \"%s\" removed from ban list.\n",
                    name);
         if (server_log)
             OSP_logAdminLog("Referee_Unban: %s -> %s",
-                            ent->client->pers.netname, gi.args());
+                            ent->client->pers.netname, name);
     } else
         gi.cprintf(ent, PRINT_HIGH, "Playername \"%s\" not found in ban list!\n",
                    name);
@@ -2516,20 +2551,20 @@ void OSP_runban_cmd(edict_t *ent)
 // gamei386.so: 0005BA30..0005BB0E
 void OSP_runbanaddr_cmd(edict_t *ent)
 {
-    char        addr[16];
+    char        addr[MAX_ADDRESS];
 
-    if (gi.argc() < 2) {
+    OSP_plainAddress(addr, gi.argv(1), sizeof(addr));
+    if (!addr[0]) {
         gi.cprintf(ent, PRINT_HIGH, "Usage: r_unbanaddr <address>\n");
         return;
     }
 
-    Q_strlcpy(addr, gi.argv(1), sizeof(addr));
     if (OSP_removeBan(NULL, addr)) {
         gi.cprintf(ent, PRINT_HIGH, "Address \"%s\" removed from ban list.\n",
                    addr);
         if (server_log)
             OSP_logAdminLog("Referee_UnbanAddress: %s -> %s",
-                            ent->client->pers.netname, gi.args());
+                            ent->client->pers.netname, addr);
     } else
         gi.cprintf(ent, PRINT_HIGH, "Address \"%s\" not found in ban list!\n",
                    addr);

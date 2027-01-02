@@ -593,9 +593,11 @@ extern  int     rune_stat;
 #define ACC_BFG             9
 #define ACC_GRENADE         10
 
+#define MAX_ADDRESS 48          // an IPv6 address has up to 45 characters
+
 typedef struct {
     char    netname[16];        // ClientUserinfoChanged writes[15] = 0
-    char    osp_a010[32];       // invented name; copied from ent->osp_e37c
+    char    osp_a010[MAX_ADDRESS];  // invented name; copied from ent->osp_e37c
     int     dgiven;
     int     dtaken;
     int     shots[11];
@@ -1323,10 +1325,11 @@ int      read_map_entry(FILE *f, char *name, int *lo, int *hi);
 int      read_player_entry(FILE *f, char *name, char *pass, char *addr);
 void     OSP_loadMaps(void);
 void     OSP_loadPlayers(char *filename);
-int      OSP_playerAllow(char *name, char *userinfo);
+int      OSP_playerAllow(const char *name, char *userinfo, const char *ip);
 bool     OSP_addrMatch(const char *addr, const char *entry);
-int      OSP_addBan(char *name, char *addr);
-bool OSP_removeBan(char *name, char *addr);
+int      OSP_addBan(const char *name, const char *addr);
+bool     OSP_removeBan(const char *name, const char *addr);
+void     OSP_plainAddress(char *out, const char *ip, size_t size);
 void     OSP_listbans(edict_t *ent);
 bool OSP_mapExists(edict_t *ent, char *name, bool set);
 void     OSP_mapList(edict_t *ent);
@@ -1537,10 +1540,11 @@ extern  char    match_info[1024];
 extern  char    voted_botname[32];
 extern  int     overtime_timer;
 extern  int     frag_offset;
-extern  char    pl_bname[200][16];
-extern  char    pl_names[200][16];
-extern  char    pl_pass[200][32];
-extern  char    pl_addr[200][16];
+#define MAX_BANS    200
+extern  char    pl_bname[MAX_BANS][16];
+extern  char    pl_names[MAX_BANS][16];
+extern  char    pl_pass[MAX_BANS][32];
+extern  char    pl_addr[MAX_BANS][MAX_ADDRESS];
 extern  int     next_map;
 
 // osp_hiscore.c (<INVENTED FILENAME>). One entry of the per-map high
@@ -1604,6 +1608,8 @@ void     OSP_toggle_vote(void);
 void     OSP_bfg_vote(void);
 void     OSP_quad_vote(void);
 void     OSP_throwOut(edict_t *ent);
+bool     OSP_isOut(edict_t *ent);
+void     OSP_dropThrownOut(void);
 void     OSP_turnAway(edict_t *ent);
 void     OSP_kick_vote(void);
 void     OSP_specbot_vote(void);
@@ -1674,7 +1680,8 @@ void     OSP_recoverClient(edict_t *ent, char *userinfo);
 void     OSP_giveClientID(edict_t *ent);
 void     OSP_clearClients(void);
 void     OSP_consoleStamp(void);
-edict_t *OSP_findPlayer(char *name);
+edict_t *OSP_findPlayer(const char *name);
+char    *OSP_args(void);
 void     OSP_setFeatures(void);
 void     OSP_setupAdminLog(void);
 void     OSP_playerAnnounce(edict_t *ent, char sound);
@@ -1842,8 +1849,11 @@ typedef struct {
     bool      osp_invited;          // osp_r030 and osp_r2cc are the invitation's, and
     int       osp_before_r030;      // these are what they were, see OSP_dropInvitation
     int       osp_before_r2cc;
+    bool      osp_asked;            // whether they are a referee, and has yet to answer
     int       osp_answer_framenum;  // too late, unless they say by then that
                                     // they are a referee
+    int       osp_out_frames;       // until a bot may have the place of a client that
+                                    // was thrown out
 } client_respawn_t;
 
 // this structure is cleared on each PutClientInServer(),
@@ -2121,7 +2131,7 @@ struct edict_s {
     moveinfo_t      moveinfo;
     monsterinfo_t   monsterinfo;
 
-    char            osp_e37c[32];   // the client's dotted-quad, as a string
+    char            osp_e37c[MAX_ADDRESS];  // the client's address, without the port
     int             osp_e39c;
     // ClientUserinfoChanged's client_infochange lockout.  v2.75 kept it in
     // the Gladiator SDK's `char *charname` and cast the frame number to and

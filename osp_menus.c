@@ -2418,7 +2418,8 @@ void OSP_playerAdminChoose(edict_t *ent, pmenu_t *p)
                 if (bots_votedin < 0)
                     bots_votedin = 0;
             } else {
-                OSP_startObserve(target);
+                if (target->client->resp.entered == ENTERED_ENTERED)
+                    OSP_startObserve(target);
                 OSP_throwOut(target);
             }
         }

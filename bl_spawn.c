@@ -60,7 +60,8 @@ edict_t *G_SpawnClient(void)
     for (i = game.maxclients-1; i >= 0; i--)
     {
         cl_ent = g_edicts + 1 + i;
-        if (!cl_ent->inuse)
+        //a client that was thrown out may still be there
+        if (!cl_ent->inuse && !game.clients[i].resp.osp_out_frames)
         {
             memset(cl_ent, 0, sizeof(*cl_ent));
             G_InitEdict(cl_ent);
