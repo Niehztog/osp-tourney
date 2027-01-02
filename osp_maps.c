@@ -35,7 +35,9 @@ edict_t *NextMap(void)
     int             n;
     edict_t         *cl_ent;
 
-    if (!(int)use_mapqueue->value)
+    // map_queue 0 leaves the next level to the map, but not when a vote has passed for
+    // another one, or a referee has picked it.  In v2.75 that came to nothing.
+    if (!(int)use_mapqueue->value && !selected_map)
         return NULL;
 
     if (!map)
@@ -229,6 +231,7 @@ void OSP_loadMaps(void)
     // another, shorter one.
     if (cur_map >= (int)map_size)
         cur_map = 0;
+    selected_map = 0;       // next_map was a place in the other one
 }
 
 // One line of maps.txt, tokenised a character at a time: `<map name> [min]

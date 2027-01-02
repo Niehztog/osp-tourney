@@ -405,17 +405,30 @@ void OSP_adminSelectMenu(edict_t *ent, pmenu_t *p)
     PMenu_Open(ent, AdminSelect_Menu, 6, 17);
 }
 
-// The voting menu opener. An observer may not open it while there are humans
-// playing -- `active_clients - botglobals.numbots` is "somebody other than a
-// bot is in the game". Once a vote is running the menu becomes read-only: the
+// Shows the vote that is running.  Eight switches take a page of their own.  Whoever had the
+// voting menu open when that vote began and went on to one of its pages from there got the
+// other one in v2.75: "Umm, what were we voting for?"
+static void OSP_openProposal(edict_t *ent)
+{
+    if (vote_item != 0x20) {
+        OSP_updateProposalMenu(ent);
+        PMenu_Open(ent, Proposal_Menu, 0, 18);
+    } else {
+        OSP_updateProposalMenu2(ent);
+        PMenu_Open(ent, Proposal_Menu2, 0, 18);
+    }
+}
+
+// The voting menu opener, for whoever could `vote` at the console.  v2.75 asked for
+// something else here, and sent away those who watch a game with vote_countspectators.
+// Once a vote is running the menu becomes read-only: the
 // Proposal menu shows what is on the table, and vote_item 0x20 (the item
 // toggles) gets its own wider variant.
 // gamex86.dll: 10030B17..10030CBF
 // gamei386.so: 0005DC20..0005DDD2
 void OSP_voteMenu(edict_t *ent, pmenu_t *p)
 {
-    if (m_mode && active_clients - botglobals.numbots && !ent->osp_e39c &&
-        ent->client->resp.entered != ENTERED_ENTERED) {
+    if (!OSP_hasSay(ent) && !ent->osp_e39c) {
         gi.cprintf(ent, PRINT_HIGH, "Observers cannot vote with active\n");
         gi.cprintf(ent, PRINT_HIGH, "players in the game.\n");
         return;
@@ -440,13 +453,8 @@ void OSP_voteMenu(edict_t *ent, pmenu_t *p)
 
         OSP_updateVoteMenu(ent);
         PMenu_Open(ent, Vote_Menu, 0, 19);
-    } else if (vote_item != 0x20) {
-        OSP_updateProposalMenu(ent);
-        PMenu_Open(ent, Proposal_Menu, 0, 18);
-    } else {
-        OSP_updateProposalMenu2(ent);
-        PMenu_Open(ent, Proposal_Menu2, 0, 18);
-    }
+    } else
+        OSP_openProposal(ent);
 }
 
 // gamex86.dll: 10030CBF..10030D53
@@ -463,10 +471,8 @@ void OSP_voteMenu2(edict_t *ent, pmenu_t *p)
         ent->client->resp.osp_r2a4 = item_settings;
         OSP_updateVoteMenu2(ent);
         PMenu_Open(ent, Vote_Menu2, 0, 18);
-    } else {
-        OSP_updateProposalMenu(ent);
-        PMenu_Open(ent, Proposal_Menu, 0, 18);
-    }
+    } else
+        OSP_openProposal(ent);
 }
 
 // gamex86.dll: 10030D53..10030E0E
@@ -488,10 +494,8 @@ void OSP_botMenu(edict_t *ent, pmenu_t *p)
         CheckForNewBotFile();
         OSP_updateBotMenu(ent);
         PMenu_Open(ent, Bot_Menu, 0, 18);
-    } else {
-        OSP_updateProposalMenu(ent);
-        PMenu_Open(ent, Proposal_Menu, 0, 18);
-    }
+    } else
+        OSP_openProposal(ent);
 }
 
 // gamex86.dll: 10030E0E..10030E53
@@ -1683,7 +1687,8 @@ void OSP_proposeVote_menu(edict_t *ent, pmenu_t *p)
         return;
     }
     if (ent->client->resp.osp_r254 == 0x400) {
-        Q_snprintf(value, sizeof(value), "%d", (char)ent->client->resp.osp_r26c[0]);
+        // not as a char, which ends at 127 on most machines: nobody is number -56
+        Q_snprintf(value, sizeof(value), "%d", ent->client->resp.osp_r26c[0]);
         OSP_vote_cmd(ent, 1, 3, "kick", value);
         PMenu_Close(ent);
         return;
@@ -2409,14 +2414,7 @@ void OSP_playerAdminChoose(edict_t *ent, pmenu_t *p)
             }
 
             if (target->flags & FL_OSP_NOCMD) {
-                BotServerCommand("sv", "removebot",
-                                 target->client->pers.netname, 0);
-                // The target's own oddity, the same five instructions as in
-                // OSP_kickplayer_cmd: the counter is subtracted from itself and
-                // the (always zero) result clamped.
-                bots_votedin -= bots_votedin;
-                if (bots_votedin < 0)
-                    bots_votedin = 0;
+                OSP_removeBots(1, target->client->pers.netname);
             } else {
                 if (target->client->resp.entered == ENTERED_ENTERED)
                     OSP_startObserve(target);

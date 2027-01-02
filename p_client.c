@@ -2108,8 +2108,7 @@ void ClientDisconnect(edict_t *ent)
         }
     }
     botglobals.numbots = bots;
-    if (bots_votedin > bots)
-        bots_votedin = 0;
+    OSP_countVotedBots();
 
     // Nobody is left to end the intermission, which takes a client that thinks.
     // BeginIntermission goes on at once as well when nobody is there.
@@ -2129,11 +2128,8 @@ void ClientDisconnect(edict_t *ent)
 
     if (!(ent->flags & FL_OSP_BOT) &&
         !(active_clients - botglobals.numbots) &&
-        !(int)bots_noclients->value && bots_votedin) {
-        for (state = 0; state < bots_votedin; state++)
-            BotServerCommand("sv", "removebot", NULL);
-        bots_votedin = 0;
-    }
+        !(int)bots_noclients->value && bots_votedin)
+        OSP_removeBots(bots_votedin, NULL);
 }
 
 //==============================================================

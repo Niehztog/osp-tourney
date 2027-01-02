@@ -34,6 +34,7 @@ int vote_frametime = 0;
 int vote_item = 0;
 int vote_yea = 0;
 int vote_nay = 0;
+int vote_referee = 0;       // VOTED_YES or VOTED_NO if one has decided it
 FILE * server_log = NULL;
 char    wav_file[125] =
     "world/battle3.wav\0\0\0\0\0\0\0\0world/comp_hum3.wav\0\0\0\0\0\0world/xian1.wav\0\0\0\0\0\0\0\0\0\0makron/laf4.wav\0\0\0\0\0\0\0\0\0\0world/xian1.wav\0\0\0\0\0\0\0\0\0";
@@ -792,11 +793,8 @@ void OSP_levelReset(void)
     overtime_timer = 0;
     ot_count = 0;
     start_suddendeath = 0;
-    vote_inprogress = 0;
+    OSP_clearVotes();
     vote_frametime = 0;
-    vote_item = 0;
-    vote_yea = 0;
-    vote_nay = 0;
     maxconn_clients = 0;
     OSP_clearClients();
     reconn_player[0] = 0;
@@ -1073,10 +1071,9 @@ void OSP_packPlayer(edict_t *ent)
 // pack.
 // gamex86.dll: 100265E5..10026930
 // gamei386.so: 0004BA48..0004BEB5
-// Appends to whatever the caller has already built.  All three callers pass a
-// 1024-byte layout scratch buffer, which is what OSP_DISABLED_ITEMS_MAX below
-// is measured against: the whole run is under 60 characters.
-#define OSP_DISABLED_ITEMS_MAX  1024
+// Appends to whatever the caller has already built, in the 512 bytes that
+// OSP_setShowParams has for a line: the whole run is under 60 characters.
+#define OSP_DISABLED_ITEMS_MAX  512
 
 void OSP_listDisabledItems(char *buf)
 {
@@ -2153,8 +2150,17 @@ void OSP_checkSync(void)
         int         i;
         edict_t     *ent;
 
-        vote_inprogress = 0;
-        gi.bprintf(PRINT_CHAT, "Voting now disabled.\n");
+        // A vote that still runs is over, like one whose time is up.  v2.75 only
+        // switched it off, and what was left of it got into the next one: the "no"
+        // votes counted there, and whoever had voted could not vote again.
+        // It also told everybody "Voting now disabled.", which was not so: whoever plays
+        // can vote in a match as well.
+        if (vote_inprogress) {
+            gi.bprintf(PRINT_HIGH, "Match begins. Vote failed. No changes made.\n");
+            OSP_Stats_Vote("Fail", NULL, NULL);
+            OSP_clearVotes();
+            OSP_closeMenus();
+        }
 
         if (m_mode == 2) {
             if ((int)match_latejoin->value <= 2) {
@@ -2510,8 +2516,7 @@ void OSP_checkHalt(int team)
     }
 
     botglobals.numbots = bots;
-    if (bots_votedin > bots)
-        bots_votedin = 0;
+    OSP_countVotedBots();
 
     if (level.intermission_framenum == 0) {
         if (sync_stat == 4) {

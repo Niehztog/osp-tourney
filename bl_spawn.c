@@ -486,6 +486,21 @@ void AddQueuedBots(void)
     } //end if
 } //end of the function AddQueuedBots
 //===========================================================================
+// how many bots are on their way
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+int BotsQueued(void)
+{
+    int count;
+    queuedbot_t *bot;
+
+    for (count = 0, bot = queuedbots; bot; bot = bot->next) count++;
+    return count;
+} //end of the function BotsQueued
+//===========================================================================
 // returns true if there is a client with the given name, or a bot with it waits to come
 //
 // Parameter:               -

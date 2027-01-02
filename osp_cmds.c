@@ -10,6 +10,7 @@
 #include "bl_main.h"
 #include "bl_botcfg.h"
 #include "bl_redirgi.h"
+#include "bl_spawn.h"
 
 // The pause command's own state.  Defined HERE, not in osp_main.c: real's ELF
 // has it in the .data word after osp_display.c's motd_read, and real's DLL puts
@@ -551,6 +552,89 @@ void OSP_ffajoin_cmd(edict_t *ent)
     OSP_Stats_PlayerEnter(ent);
 }
 
+// Counts who is there, for everything that asks for a share of them.
+static void OSP_countClients(void)
+{
+    edict_t     *e;
+    int         i;
+    int         bots;
+
+    connected_clients = 0;
+    active_clients = 0;
+    bots = 0;
+
+    for (i = 1; i <= game.maxclients; i++) {
+        e = g_edicts + i;
+        if (e->inuse && e->client && e->client->pers.connected) {
+            connected_clients++;
+            if (e->client->resp.entered == ENTERED_ENTERED)
+                active_clients++;
+            if (e->flags & FL_OSP_BOT)
+                bots++;
+        }
+    }
+
+    botglobals.numbots = bots;
+    OSP_countVotedBots();
+}
+
+// Whether somebody has a say in a vote.  Whoever plays has one, and bots never do.
+// Those who watch have one if nobody plays, and with vote_countspectators also until a
+// match begins.  A referee who watches may vote too, see OSP_castVote, but that is no
+// matter of numbers.
+bool OSP_hasSay(const edict_t *ent)
+{
+    if (!ent->inuse || !ent->client || !ent->client->pers.connected ||
+        (ent->flags & FL_OSP_BOT))
+        return false;
+    if (ent->client->resp.entered == ENTERED_ENTERED)
+        return true;
+    if ((int)vote_countspectators->value && sync_stat != 4)
+        return true;
+    return active_clients - botglobals.numbots <= 0;
+}
+
+// The count: the votes of those who are there and have a say, and how many have one.
+//
+// v2.75 kept two numbers that only went up.  The vote of somebody who left stayed in
+// them, and when they connected again they could vote once more.  And whoever watched a
+// match could vote, with vote_countspectators, but was not among those that the
+// percentage is of.
+static int OSP_countVotes(void)
+{
+    edict_t     *e;
+    int         i;
+    int         voters;
+
+    OSP_countClients();
+
+    vote_yea = 0;
+    vote_nay = 0;
+    voters = 0;
+
+    for (i = 1; i <= game.maxclients; i++) {
+        e = g_edicts + i;
+        if (!OSP_hasSay(e))
+            continue;
+        voters++;
+        if (e->client->resp.osp_r2d8 == VOTED_YES)
+            vote_yea++;
+        else if (e->client->resp.osp_r2d8 == VOTED_NO)
+            vote_nay++;
+    }
+
+    // Nobody may be left, and everything below divides by this.
+    if (voters < 1)
+        voters = 1;
+
+    // a referee's vote carries the room
+    if (vote_referee) {
+        vote_yea = vote_referee == VOTED_YES ? voters : 0;
+        vote_nay = voters - vote_yea;
+    }
+    return voters;
+}
+
 // "vote <what> <value>".  Two calling conventions: with mode 0 the command
 // reads its own arguments (and is rate-limited through resp.osp_r010); with
 // mode non-zero the caller supplies argc/what/value directly, which is how the
@@ -564,41 +648,20 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
 {
     char    *arg1;
     char    *arg2;
-    char    kickid[16];
+    char    number[16];
     cvar_t  *bfg_cv;
     cvar_t  *quad_cv;
     bot_t   *bp;
-    edict_t *c;
     edict_t *kick;
-    // nc does double duty: it counts bots in the entry loop below, then is
-    // overwritten with the real argument count once that is done.
     int     nc;
     int     nbots;
-    int     ind;
+    int     n;          // what arg2 is as a number
+    int     room;       // for bots
 
     bfg_cv = gi.cvar("allow_bfg", "1", 0);
     quad_cv = gi.cvar("allow_item_quad", "1", 0);
 
-    connected_clients = 0;
-    active_clients = 0;
-    nc = 0;
-
-    for (ind = 1; ind <= game.maxclients; ind++) {
-        c = g_edicts + ind;
-
-        if (c->inuse && c->client && c->client->pers.connected) {
-            connected_clients++;
-
-            if (c->client->resp.entered == ENTERED_ENTERED)
-                active_clients++;
-            if (c->flags & FL_OSP_BOT)
-                nc++;
-        }
-    }
-
-    botglobals.numbots = nc;
-    if (bots_votedin > nc)
-        bots_votedin = 0;
+    OSP_countClients();
 
     if (!connected_clients)
         return;
@@ -616,15 +679,16 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         arg1 = what;
         arg2 = value;
     }
+    n = nc > 2 ? Q_atoi(arg2) : 0;
+    room = min(game.maxclients - connected_clients - BotsQueued(),
+               (int)vote_bots_max->value - bots_votedin);
 
     if (!(int)vote_enable->value) {
         gi.cprintf(ent, PRINT_HIGH, "Voting disabled on this server.\n");
         return;
     }
 
-    if (ent->client->resp.entered != ENTERED_ENTERED && !ent->osp_e39c &&
-        !(int)vote_countspectators->value &&
-        active_clients - botglobals.numbots) {
+    if (!OSP_hasSay(ent) && !ent->osp_e39c) {
         gi.cprintf(ent, PRINT_HIGH, "Observers cannot vote with active\n");
         gi.cprintf(ent, PRINT_HIGH, "players in the game.\n");
         return;
@@ -658,7 +722,7 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         }
 
         OSP_voteinfo(ent, 0);
-        OSP_votePercent(ent, 1);
+        OSP_votePercent(ent);
         return;
     }
 
@@ -675,7 +739,7 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
     if (vote_inprogress) {
         gi.cprintf(ent, PRINT_HIGH, "\nVote already in progress:\n");
         OSP_voteinfo(ent, 0);
-        OSP_votePercent(ent, 1);
+        OSP_votePercent(ent);
         return;
     }
 
@@ -713,7 +777,7 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         if (nc == 2)
             gi.cprintf(ent, PRINT_HIGH, "Current timelimit: %d\n",
                        (int)timelimit->value);
-        else if (Q_atoi(arg2) < 0 || Q_atoi(arg2) > (int)menu_maxtime->value)
+        else if (n < 0 || n > (int)menu_maxtime->value)
             gi.cprintf(ent, PRINT_HIGH, "Invalid timelimit!\n");
         else
             vote_item = 4;
@@ -727,7 +791,7 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         if (nc == 2)
             gi.cprintf(ent, PRINT_HIGH, "Current fraglimit: %d\n",
                        (int)fraglimit->value);
-        else if (Q_atoi(arg2) < 0 || Q_atoi(arg2) > (int)menu_maxfrag->value)
+        else if (n < 0 || n > (int)menu_maxfrag->value)
             gi.cprintf(ent, PRINT_HIGH, "Invalid fraglimit!\n");
         else
             vote_item = 8;
@@ -742,8 +806,10 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                 gi.cprintf(ent, PRINT_HIGH, "Hook is currently ENABLED.\n");
             else
                 gi.cprintf(ent, PRINT_HIGH, "Hook is currently DISABLED.\n");
-        } else
+        } else {
+            n = n != 0;
             vote_item = 0x10;
+        }
     } else if (!Q_stricmp(arg1, "runes")) {
         if (!(int)vote_enable_runes->value) {
             gi.cprintf(ent, PRINT_HIGH,
@@ -756,8 +822,10 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                 gi.cprintf(ent, PRINT_HIGH, "Runes are currently ENABLED.\n");
             else
                 gi.cprintf(ent, PRINT_HIGH, "Runes are currently DISABLED.\n");
-        } else
+        } else {
+            n = n != 0;
             vote_item = 0x800;
+        }
     } else if (!Q_stricmp(arg1, "toggles")) {
         if (!(int)vote_enable_toggles->value) {
             gi.cprintf(ent, PRINT_HIGH,
@@ -768,10 +836,10 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         if (nc == 2)
             gi.cprintf(ent, PRINT_HIGH, "Current item toggles: %d\n",
                        item_settings);
-        else if (Q_atoi(arg2) < 0 || Q_atoi(arg2) >= 256)
+        else if (n < 0 || n >= 256)
             gi.cprintf(ent, PRINT_HIGH,
                        "Invalid item toggle setting (%d) (%d)!\n",
-                       Q_atoi(arg2), item_settings);
+                       n, item_settings);
         else
             vote_item = 0x20;
     } else if (!Q_stricmp(arg1, "bfg")) {
@@ -785,8 +853,10 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                 gi.cprintf(ent, PRINT_HIGH, "BFG is currently ENABLED.\n");
             else
                 gi.cprintf(ent, PRINT_HIGH, "BFG is currently DISABLED.\n");
-        } else
+        } else {
+            n = n != 0;
             vote_item = 0x40;
+        }
     } else if (!Q_stricmp(arg1, "quad")) {
         if (!(int)vote_enable_toggles->value) {
             gi.cprintf(ent, PRINT_HIGH, "Quad voting is currently disabled.\n");
@@ -798,8 +868,10 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                 gi.cprintf(ent, PRINT_HIGH, "Quad is currently ENABLED.\n");
             else
                 gi.cprintf(ent, PRINT_HIGH, "Quad is currently DISABLED.\n");
-        } else
+        } else {
+            n = n != 0;
             vote_item = 0x80;
+        }
     } else if (!Q_stricmp(arg1, "kick") || !Q_stricmp(arg1, "kickplayer")) {
         if (!(int)vote_enable_kick->value) {
             gi.cprintf(ent, PRINT_HIGH,
@@ -823,12 +895,8 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                            "\n*** Cannot vote to kick referees!\n");
                 return;
             } else {
-                // The vote carries the ID, not the name.  It is built into a
-                // local: arg2 points into the engine's tokenizer buffer, and a
-                // short token there has no room for a three-digit id.
-                Q_snprintf(kickid, sizeof(kickid), "%d",
-                           kick->client->resp.clientid);
-                arg2 = kickid;
+                // The vote carries the ID, not the name.
+                n = kick->client->resp.clientid;
                 vote_item = 0x1000;
             }
         }
@@ -847,12 +915,12 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
             gi.cprintf(ent, PRINT_HIGH,
                        "voted bots in the game: %d (max=%d).\n",
                        bots_votedin, (int)vote_bots_max->value);
-        else if (connected_clients == (int)game.maxclients)
+        else if (connected_clients >= game.maxclients)
             gi.cprintf(ent, PRINT_HIGH,
                        "Sorry server is full, cannot add anymore bots.\n");
-        else if (bots_votedin == (int)vote_bots_max->value)
+        else if (room < 1)
             gi.cprintf(ent, PRINT_HIGH, "Sorry, cannot add anymore bots.\n");
-        else if (Q_atoi(arg2) < 0 || Q_atoi(arg2) >= nbots)
+        else if (n < 0 || n >= nbots)
             gi.cprintf(ent, PRINT_HIGH, "Voted bot # out of range\n");
         else
             vote_item = 0x100;
@@ -866,20 +934,18 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
             gi.cprintf(ent, PRINT_HIGH,
                        "voted bots in the game: %d (max=%d).\n",
                        bots_votedin, (int)vote_bots_max->value);
-        else if (connected_clients == (int)game.maxclients)
+        else if (connected_clients >= game.maxclients)
             gi.cprintf(ent, PRINT_HIGH,
                        "Sorry server is full, cannot add anymore bots.\n");
-        else if (connected_clients == (int)game.maxclients ||
-                 bots_votedin == (int)vote_bots_max->value)
+        else if (room < 1)
             gi.cprintf(ent, PRINT_HIGH, "Sorry, cannot add anymore bots.\n");
-        else if (Q_atoi(arg2) + connected_clients > (int)game.maxclients)
+        else if (n > room)
+            // v2.75 asked for less than n + how many there are, and that is a
+            // negative number for the largest n: two billion bots
             gi.cprintf(ent, PRINT_HIGH, "You can add in only %d more bots.\n",
-                       (int)game.maxclients - connected_clients);
-        else if (Q_atoi(arg2) + bots_votedin > (int)vote_bots_max->value)
-            gi.cprintf(ent, PRINT_HIGH, "You can add in only %d more bots.\n",
-                       (int)vote_bots_max->value - bots_votedin);
-        else if (Q_atoi(arg2) < 0)
-            gi.cprintf(ent, PRINT_HIGH, "Cannot add less than 0 bots!\n");
+                       room);
+        else if (n < 1)
+            gi.cprintf(ent, PRINT_HIGH, "Cannot add less than 1 bot!\n");
         else
             vote_item = 0x200;
     } else if (!Q_stricmp(arg1, "rembots") || !Q_stricmp(arg1, "removebots") ||
@@ -895,11 +961,11 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
                        bots_votedin, (int)vote_bots_max->value);
         else if (!botglobals.numbots)
             gi.cprintf(ent, PRINT_HIGH, "Sorry, no more bots to remove!\n");
-        else if (Q_atoi(arg2) > bots_votedin)
+        else if (n > bots_votedin)
             gi.cprintf(ent, PRINT_HIGH, "You can remove only %d more bots.\n",
                        bots_votedin);
-        else if (Q_atoi(arg2) < 0)
-            gi.cprintf(ent, PRINT_HIGH, "Cannot remove less than 0 bots!\n");
+        else if (n < 1)
+            gi.cprintf(ent, PRINT_HIGH, "Cannot remove less than 1 bot!\n");
         else
             vote_item = 0x400;
     } else
@@ -908,15 +974,21 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
     if (vote_item) {
         vote_inprogress = 1;
         vote_frametime = level.framenum + (int)vote_time->value * 10;
-        Q_strlcpy(vote_value, arg2 ? arg2 : "", sizeof(vote_value));
-        vote_yea = 1;
-        ent->client->resp.osp_r2d8 = 1;
 
-        // A referee's vote carries the room.
-        if (ent->osp_e39c) {
-            vote_yea = connected_clients;
-            vote_nay = 0;
+        // Everything but a map or a configuration is a number, and it is kept as the
+        // number that has been checked, and that everybody reads.  v2.75 kept what had
+        // been typed: `vote timelimit 1e9` was a vote for one minute, and then the
+        // server took it for a billion.
+        if (vote_item > 2) {
+            Q_snprintf(number, sizeof(number), "%d", n);
+            arg2 = number;
         }
+        Q_strlcpy(vote_value, arg2 ? arg2 : "", sizeof(vote_value));
+
+        ent->client->resp.osp_r2d8 = VOTED_YES;
+        // a referee's vote decides it outright
+        if (ent->osp_e39c)
+            vote_referee = VOTED_YES;
 
         gi.bprintf(PRINT_HIGH, "%s has initiated a vote!\n",
                    ent->client->pers.greenname);
@@ -928,60 +1000,14 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
 
 // gamex86.dll: 1001FBBE..1001FE09
 // gamei386.so: 00057CB4..00057EC7
-int OSP_votePercent(edict_t *ent, int what)
+void OSP_votePercent(edict_t *ent)
 {
-    edict_t     *e;
-    int         i;
-    int         botcount;
-    int         voters;
-    int         yes;
-    int         no;
+    int     voters = OSP_countVotes();
 
-    connected_clients = 0;
-    active_clients = 0;
-    botcount = 0;
-
-    for (i = 1; i <= game.maxclients; i++) {
-        e = g_edicts + i;
-        if (e->inuse) {
-            if (e->client && e->client->pers.connected) {
-                connected_clients++;
-                if (e->client->resp.entered == ENTERED_ENTERED)
-                    active_clients++;
-                if (e->flags & FL_OSP_BOT)
-                    botcount++;
-            }
-        }
-    }
-    botglobals.numbots = botcount;
-
-    // Every arm divides by a head count that goes to zero once the last
-    // human leaves, which used to take the server down with SIGFPE.
-    if (!(int)vote_countspectators->value) {
-        if (!active_clients || active_clients - botglobals.numbots <= 0)
-            voters = connected_clients - botglobals.numbots;
-        else
-            voters = active_clients - botglobals.numbots;
-    } else if (sync_stat != 4)
-        voters = connected_clients - botglobals.numbots;
-    else
-        voters = active_clients - botglobals.numbots;
-
-    if (voters < 1)
-        voters = 1;
-
-    yes = vote_yea * 100 / voters;
-    no = vote_nay * 100 / voters;
-
-    if (what == 1) {
-        gi.cprintf(ent, PRINT_HIGH,
-                   "%d%% have accepted.\n%d%% have declined.\n", yes, no);
-        gi.cprintf(ent, PRINT_HIGH, " ** Need %d%% to decide vote.\n\n",
-                   (int)vote_threshold->value);
-    } else if (what == 2)
-        return yes;
-
-    return 0;
+    gi.cprintf(ent, PRINT_HIGH, "%d%% have accepted.\n%d%% have declined.\n",
+               vote_yea * 100 / voters, vote_nay * 100 / voters);
+    gi.cprintf(ent, PRINT_HIGH, " ** Need %d%% to decide vote.\n\n",
+               (int)vote_threshold->value);
 }
 
 /*
@@ -995,12 +1021,10 @@ unbounded as well as untyped.
 */
 void OSP_voteSummary(char *out, size_t size)
 {
-    int     yes;
+    int     voters = OSP_countVotes();
 
-    yes = OSP_votePercent(NULL, 2);
-    Q_snprintf(out, size, "%d%% Accepted, %d%% Declined.", yes,
-               vote_nay * 100 / (vote_yea + vote_nay > 0 ?
-                                 vote_yea + vote_nay : 1));
+    Q_snprintf(out, size, "%d%% Accepted, %d%% Declined.",
+               vote_yea * 100 / voters, vote_nay * 100 / voters);
 }
 
 // gamex86.dll: 1001FE09..1001FE9B
@@ -1309,7 +1333,7 @@ void OSP_kick_vote(void)
         if (!(cli->flags & FL_OSP_BOT))
             OSP_throwOut(cli);
         else
-            BotServerCommand("sv", "removebot", cli->client->pers.netname, 0);
+            OSP_removeBots(1, cli->client->pers.netname);
     }
 }
 
@@ -1347,6 +1371,39 @@ void OSP_specbot_vote(void)
         OSP_logAdminLog("Vote_Pass: specific_bot - %s", bot->name);
 }
 
+// No more bots can have been voted in than there are, or are about to come.
+//
+// v2.75 forgot all of them then.  So one of three could be voted out, and after that the
+// other two could not, and the server allowed `vote_bots_max` more.
+void OSP_countVotedBots(void)
+{
+    int         bots = botglobals.numbots + BotsQueued();
+
+    if (bots_votedin > bots)
+        bots_votedin = bots;
+}
+
+// Takes out bots that somebody wants gone: this one, or as many as that.  So many less have
+// been voted in, or the server would get others for them, see CheckMinimumPlayers.
+void OSP_removeBots(int count, const char *name)
+{
+    int         voted = bots_votedin;
+    int         before;
+
+    for (; count > 0; count--) {
+        before = botglobals.numbots;
+        if (name)
+            BotServerCommand("sv", "removebot", (char *)name, NULL);
+        else
+            BotServerCommand("sv", "removebot", NULL);
+        if (botglobals.numbots >= before)
+            break;
+        voted--;
+    }
+
+    bots_votedin = max(voted, 0);
+}
+
 // gamex86.dll: 10020673..10020736
 // gamei386.so: 000588BC..000589AC
 void OSP_addbots_vote(void)
@@ -1354,7 +1411,8 @@ void OSP_addbots_vote(void)
     int         i;
 
     for (i = 0; i < Q_atoi(vote_value); i++)
-        AddRandomBot(NULL);
+        if (!AddRandomBot(NULL))
+            return;     // and everybody has been told why
 
     bots_votedin += Q_atoi(vote_value);
 
@@ -1373,20 +1431,12 @@ void OSP_addbots_vote(void)
 // gamei386.so: 000589AC..00058AC4
 void OSP_removebots_vote(void)
 {
-    int         i;
-
     OSP_Stats_Vote("Pass", "removebots", vote_value);
     if (server_log)
         OSP_logAdminLog("Vote_Pass: removebots - %s", vote_value);
 
     OSP_clearVotes();
-
-    for (i = 0; i < Q_atoi(vote_value); i++)
-        BotServerCommand("sv", "removebot", NULL);
-
-    bots_votedin -= Q_atoi(vote_value);
-    if (bots_votedin < 0)
-        bots_votedin = 0;
+    OSP_removeBots(Q_atoi(vote_value), NULL);
 
     if (Q_atoi(vote_value) == 1)
         gi.bprintf(PRINT_HIGH, "1 bot removed!\n");
@@ -1396,18 +1446,16 @@ void OSP_removebots_vote(void)
     OSP_setShowParams();
 }
 
-// gamex86.dll: 1002081B..1002095D
-// gamei386.so: 00058AC4..00058C2F
-void OSP_yes_cmd(edict_t *ent)
+// `yes` and `no`.
+static void OSP_castVote(edict_t *ent, int vote)
 {
     if (!(int)vote_enable->value) {
         gi.cprintf(ent, PRINT_HIGH, "Voting disabled on this server.\n");
         return;
     }
 
-    if (ent->client->resp.entered != ENTERED_ENTERED && !ent->osp_e39c &&
-        !(int)vote_countspectators->value &&
-        active_clients - botglobals.numbots) {
+    OSP_countClients();
+    if (!OSP_hasSay(ent) && !ent->osp_e39c) {
         gi.cprintf(ent, PRINT_HIGH, "Observers cannot vote with active\n");
         gi.cprintf(ent, PRINT_HIGH, "players in the game.\n");
         return;
@@ -1428,96 +1476,41 @@ void OSP_yes_cmd(edict_t *ent)
         return;
     }
 
-    vote_yea++;
-    ent->client->resp.osp_r2d8 = 1;
+    ent->client->resp.osp_r2d8 = vote;
     // a referee's vote decides it outright
-    if (ent->osp_e39c) {
-        vote_yea = connected_clients;
-        vote_nay = 0;
-    }
+    if (ent->osp_e39c)
+        vote_referee = vote;
     OSP_checkVote();
+}
+
+// gamex86.dll: 1002081B..1002095D
+// gamei386.so: 00058AC4..00058C2F
+void OSP_yes_cmd(edict_t *ent)
+{
+    OSP_castVote(ent, VOTED_YES);
 }
 
 // gamex86.dll: 1002095D..10020A9F
 // gamei386.so: 00058C30..00058D9B
 void OSP_no_cmd(edict_t *ent)
 {
-    if (!(int)vote_enable->value) {
-        gi.cprintf(ent, PRINT_HIGH, "Voting disabled on this server.\n");
-        return;
-    }
-
-    if (ent->client->resp.entered != ENTERED_ENTERED && !ent->osp_e39c &&
-        !(int)vote_countspectators->value &&
-        active_clients - botglobals.numbots) {
-        gi.cprintf(ent, PRINT_HIGH, "Observers cannot vote with active\n");
-        gi.cprintf(ent, PRINT_HIGH, "players in the game.\n");
-        return;
-    }
-
-    if (!vote_inprogress) {
-        gi.cprintf(ent, PRINT_HIGH, "There is no vote currently in progress!\n");
-        return;
-    }
-
-    if (match_paused) {
-        gi.cprintf(ent, PRINT_HIGH, "Cannot vote during a paused match.\n");
-        return;
-    }
-
-    if (ent->client->resp.osp_r2d8) {
-        gi.cprintf(ent, PRINT_HIGH, "You have already voted!\n");
-        return;
-    }
-
-    vote_nay++;
-    ent->client->resp.osp_r2d8 = 1;
-    if (ent->osp_e39c) {
-        vote_nay = connected_clients;
-        vote_yea = 0;
-    }
-    OSP_checkVote();
+    OSP_castVote(ent, VOTED_NO);
 }
 
-// Called once a frame while a vote is running.  Recounts the clients (a vote
-// can outlive the players that started it), then either carries the vote out
-// or declares it failed.  The same OSP_votePercent result is used both as the
-// pass threshold and as the DIVISOR of the nay tally, which is the target's
-// own arithmetic; the clamp to 1 just below it is what keeps that division
-// safe.
+// Called with every vote, and when somebody leaves.  Recounts (a vote can outlive the
+// players that started it), then either carries the vote out or declares it failed.  It has
+// failed as soon as those who have not said "no" are too few for it to pass.
+//
+// v2.75 divided the "no" votes by the percentage of the "yes" votes instead: 2 of 32 were
+// enough to end a vote, and 7 of 10 were not when the other 3 had said "yes".
 // gamex86.dll: 10020A9F..10020CFB
 // gamei386.so: 00058D9C..000591DB
 void OSP_checkVote(void)
 {
-    int     t;
-    int     x;
-    edict_t *cli;
+    int     voters = OSP_countVotes();
     int     nitem;
 
-    connected_clients = 0;
-    active_clients = 0;
-    t = 0;
-
-    for (x = 1; x <= game.maxclients; x++) {
-        cli = g_edicts + x;
-
-        if (cli->inuse && cli->client && cli->client->pers.connected) {
-            connected_clients++;
-
-            if (cli->client->resp.entered == ENTERED_ENTERED)
-                active_clients++;
-            if (cli->flags & FL_OSP_BOT)
-                t++;
-        }
-    }
-
-    botglobals.numbots = t;
-
-    t = OSP_votePercent(NULL, 2);
-    if (t < 1)
-        t = 1;
-
-    if (t >= (int)vote_threshold->value) {
+    if (vote_yea && vote_yea * 100 / voters >= (int)vote_threshold->value) {
         nitem = vote_item;
         OSP_clearVotes();
         gi.bprintf(PRINT_HIGH, "Vote passed!\n");
@@ -1552,7 +1545,8 @@ void OSP_checkVote(void)
             gi.bprintf(PRINT_HIGH, "Uhh, what were we voting on again?\n");
 
         OSP_closeMenus();
-    } else if (vote_nay * 100 / t >= (int)vote_threshold->value) {
+    } else if (vote_nay && ((voters - vote_nay) * 100 / voters < (int)vote_threshold->value ||
+                            vote_nay == voters)) {
         gi.bprintf(PRINT_HIGH, "Vote failed: %d to %d\n", vote_nay, vote_yea);
         OSP_clearVotes();
         OSP_closeMenus();
@@ -1565,20 +1559,19 @@ void OSP_checkVote(void)
 void OSP_clearVotes(void)
 {
     int         i;
-    edict_t     *ent;
 
     vote_inprogress = 0;
     vote_item = 0;
     vote_yea = 0;
     vote_nay = 0;
+    vote_referee = 0;
 
-    for (i = 1; i <= game.maxclients; i++) {
-        ent = g_edicts + i;
-        if (!ent->inuse || !ent->client)
-            continue;
-
-        ent->client->resp.osp_r2d8 = 0;
-    }
+    // of everybody, also of those who are loading the next level, and of whoever has
+    // dropped out and may come back
+    for (i = 0; i < game.maxclients; i++)
+        game.clients[i].resp.osp_r2d8 = 0;
+    for (i = 0; i < q_countof(saved_clients); i++)
+        saved_clients[i].resp.osp_r2d8 = 0;
 }
 
 // Describe the vote that is currently running in one line and print it, either
@@ -1787,13 +1780,13 @@ void OSP_listItems(char *out)
 
     if (m_mode == 2) {
         if (mask & 0x80) {
-            if (!(int)team_hself->value) {
+            if (!(int)team_hurtteam->value) {
                 if (found)
                     strcat(buf, ",");
                 strcat(buf, " team damage ON");
                 found = 1;
             }
-        } else if ((int)team_hself->value) {
+        } else if ((int)team_hurtteam->value) {
             if (found)
                 strcat(buf, ",");
             strcat(buf, " team damage OFF");
@@ -2229,12 +2222,7 @@ void OSP_rkick_cmd(edict_t *ent)
     }
 
     if (victim->flags & FL_OSP_NOCMD) {
-        BotServerCommand("sv", "removebot", victim->client->pers.netname, NULL);
-        // Third site of the target's copy-paste of the rembots idiom
-        // (`bots_votedin -= N; if (< 0) = 0;`) with the counter itself in place of N.
-        bots_votedin -= bots_votedin;
-        if (bots_votedin < 0)
-            bots_votedin = 0;
+        OSP_removeBots(1, victim->client->pers.netname);
         return;
     }
 

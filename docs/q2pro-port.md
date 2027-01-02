@@ -560,6 +560,12 @@ here, and so is everything the audit it asked for turned up afterwards.
   logs had them leave it, and in regular DM they came back into the game with the score
   from the level before. If they changed their name while they loaded, a place in the next
   duel had it, although they had not asked for one.
+* A vote that still ran when the countdown before a match was over was only switched
+  off, and what was left of it got into the next one. Whoever had voted was told "You
+  have already voted!", the old "no" votes counted, and a mistyped `vote` during the
+  match brought the old one back, with whatever had been typed. `OSP_checkSync` ends it
+  now like a vote whose time is up: the menu that shows it closes, and the statistics
+  have it as failed.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
 * `OSP_showScores` and the three team scoreboards in `osp_teams.c` capped
@@ -608,6 +614,26 @@ here, and so is everything the audit it asked for turned up afterwards.
   Every weapon asks `OSP_accuracyOf` now, and what such a shot does counts for nobody.
 * `oldstats` listed everybody who had ever been in a match on that server, and wrote
   the fifth and the sixth name as one word.
+* `vote addbots 2147483647` ended the server once one bot had been voted in. What fits was
+  compared with the sum of both numbers, which is negative then, and the server set about
+  adding two billion bots.
+* The votes for and against were two numbers that only went up. The vote of somebody who
+  left stayed in them, so that anybody could carry a vote alone: vote, leave, connect
+  again, vote once more. `OSP_countVotes` counts the votes of those who are there.
+* A vote failed when the "no" votes, divided by the *percentage* of the "yes" votes, came
+  to more than `vote_threshold`. 2 of 32 players could end one, and 7 of 10 could not when
+  the other 3 had said "yes". It fails now as soon as it cannot pass any more. Whoever
+  watches a match was not among those that the percentage is of, and could vote with
+  `vote_countspectators 1` all the same. They have no say until the match is over now, as
+  the documentation has it. The voting menu asks the same question as `vote`.
+* A number that was voted for was checked as a number, and kept as it had been typed.
+  `vote timelimit 1e9` read "1 minute(s)" to everybody and set a billion, and
+  `vote hook 0x1` read DISABLED and turned the hook on.
+* When one of the bots that had been voted in was taken out, the game forgot the others.
+  They could not be voted out any more, as many could be voted in again, and when the
+  last player left only one of them went.
+* "Voting now disabled." at the beginning of a match was not so: whoever plays can vote in
+  it. It is only said now when a vote has been ended, and that this is what happened.
 * `r_banaddr ""` threw everybody off the server, the referee included, because every
   address begins with nothing. `r_unbanaddr ""` took every ban off the list that had only a
   name. And `r_banaddr 1.2.3.4` threw out 1.2.3.40 as well, which could connect again.
@@ -632,6 +658,11 @@ here, and so is everything the audit it asked for turned up afterwards.
   have it. The server writes the address of a client into its userinfo when it connects,
   but v2.75 also read it there when somebody changed their name, and then the userinfo is
   what the client has sent. The address from the time they connected counts now.
+* A vote for a map came to nothing with `map_queue 0`, and so did `r_map`: everybody read
+  that it had passed, and the level that the map names came next.
+* Whoever had the voting menu open when a vote for the item switches began, and went on to
+  one of its pages, read "Umm, what were we voting for?".
+* The text of a vote for the item switches had "team damage" on or off by `team_hurtself`.
 **`match_mode` was never range-checked.** It selects the ruleset and only 0..3
 exist, but all three of its read sites took `(int)match_mode->value` raw and the
 mode chain in `OSP_gameInit` ended in a catch-all `else`. Anything outside the

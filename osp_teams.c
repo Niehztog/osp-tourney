@@ -1785,12 +1785,7 @@ void OSP_kickplayer_cmd(edict_t *ent)
                victim->client->pers.netname, teams[tnum].netname);
 
     if (victim->flags & FL_OSP_NOCMD) {
-        BotServerCommand("sv", "removebot", victim->client->pers.netname, 0);
-        // The target's own oddity, reproduced: the counter is subtracted from
-        // itself and the (always zero) result clamped.
-        bots_votedin -= bots_votedin;
-        if (bots_votedin < 0)
-            bots_votedin = 0;
+        OSP_removeBots(1, victim->client->pers.netname);
     } else {
         OSP_makeObserver(victim);
         victim->client->resp.osp_removed = true;

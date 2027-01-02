@@ -1283,7 +1283,7 @@ void    OSP_startObserve(edict_t *ent);
 void    OSP_removeChaseCam(edict_t *ent);
 bool CameraCmd(edict_t *ent, bool force);
 void    CameraThink(edict_t *ent);
-int     OSP_votePercent(edict_t *ent, int what);
+void    OSP_votePercent(edict_t *ent);
 
 // The join/leave helpers osp_observe.c and p_camera.c share.
 void     EntityListAdd(edict_t *ent);
@@ -1365,6 +1365,12 @@ extern  int     bots_votedin;
 extern  int     vote_item;
 extern  int     vote_yea;
 extern  int     vote_nay;
+extern  int     vote_referee;
+#define VOTED_YES   1       // resp.osp_r2d8
+#define VOTED_NO    2
+bool    OSP_hasSay(const edict_t *ent);
+void    OSP_countVotedBots(void);
+void    OSP_removeBots(int count, const char *name);
 extern  char    wav_file[125];
 // The accuracy report's row table: which p_acc_t.shots/hits column each
 // printed row names.  Type and member names <INVENTED>.
