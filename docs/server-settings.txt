@@ -431,7 +431,8 @@ set sl_log_logbots 1
 //	* 2 = tardy clients can connect but may only enter a match if they are
 //	      "invited" or a team is unlocked (i.e. teams are auto-locked at the
 //	      start of a match).
-//	  3 = late comers can join any team at any point in the match.
+//	  3 = late comers can join any team at any point in the match, as long
+//	      as it has less than team_maxplayers.
 //	[ NOTE: This option is not used if match_mode = 0 (i.e. normal DM) ]
 //	[ NOTE: 0 and 1 also keep out clients who only watch when the match
 //	  begins.  They need an invitation or the joincode of a team.  A player

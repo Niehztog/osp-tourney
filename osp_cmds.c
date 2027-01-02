@@ -195,8 +195,9 @@ void OSP_notready_cmd(edict_t *ent, int quiet)
     int     i;
     int     j;
     edict_t *cli;
+    bool    limited = ent->client->resp.osp_r010 > osp_frames;
 
-    if (ent->client->resp.osp_r010 > osp_frames)
+    if (limited && !quiet)
         return;
     ent->client->resp.osp_r010 = osp_frames + 2;
 
@@ -220,6 +221,12 @@ void OSP_notready_cmd(edict_t *ent, int quiet)
 
     if (notready <= active_clients *
         (100 - (int)match_readypercent->value) / 100)
+        return;
+
+    // Somebody who leaves is not ready, whatever they typed just before.  But everybody is
+    // told of it below, and that no faster than one may type, unless it ends a countdown:
+    // going in and out could throw the others off the server otherwise.
+    if (limited && !sync_stat)
         return;
 
     if (ent->client->resp.enterframe < level.framenum) {
@@ -497,14 +504,17 @@ bool OSP_refuseReferee(edict_t *ent)
 // and says so, to somebody who is watching and wants to.  Whoever has played in
 // this match may come back to it, a captain may invite others, and bots come and go
 // as the server likes.
+bool OSP_isLatecomer(edict_t *ent)
+{
+    return sync_stat == 4 && (int)match_latejoin->value <= 1 &&
+           ent->client->resp.entered != ENTERED_ENTERED &&
+           ent->client->resp.osp_left_framenum < sync_frame &&
+           !ent->client->resp.osp_r078 && !(ent->flags & FL_OSP_NOCMD);
+}
+
 bool OSP_refuseLatecomer(edict_t *ent)
 {
-    if (sync_stat != 4 || (int)match_latejoin->value > 1)
-        return false;
-
-    if (ent->client->resp.entered == ENTERED_ENTERED ||
-        ent->client->resp.osp_left_framenum >= sync_frame ||
-        ent->client->resp.osp_r078 || (ent->flags & FL_OSP_NOCMD))
+    if (!OSP_isLatecomer(ent))
         return false;
 
     gi.cprintf(ent, PRINT_HIGH,
@@ -519,11 +529,8 @@ void OSP_ffajoin_cmd(edict_t *ent)
     if (OSP_refuseReferee(ent))
         return;
 
-    if (sync_stat == 4 && (int)match_latejoin->value <= 1) {
-        gi.cprintf(ent, PRINT_HIGH,
-                   "Sorry, you cannot enter a match in progress\n");
+    if (OSP_refuseLatecomer(ent))
         return;
-    }
 
     if (ent->client->resp.entered == ENTERED_ENTERED)
         return;

@@ -9,6 +9,8 @@
 #include "bl_redirgi.h"
 #include "bl_spawn.h"
 
+static bool OSP_1v1Slot(edict_t *ent, int team);
+
 int overtime_timer;
 team_t  teams[2];
 int frag_offset;
@@ -103,6 +105,66 @@ bool OSP_isLockedOut(edict_t *ent, int team)
     return teams[team].osp_m0f4 && ent->client->resp.osp_r078 != team + 1;
 }
 
+// Call a team something else.  Its members see the plain name, and everybody else
+// the green one.
+static void OSP_nameTeam(int team, const char *name)
+{
+    char        nick[16];
+    char        cell[32];
+    int         i;
+
+    // `name` may be what one of the two is called now.
+    Q_strlcpy(nick, name, sizeof(nick));
+    if (strcmp(teams[team].netname, nick))
+        OSP_Stats_TeamRename(teams[team].netname, nick);
+
+    Q_strlcpy(teams[team].netname, nick, sizeof(teams[team].netname));
+    Q_strlcpy(teams[team].greenname, nick, sizeof(teams[team].greenname));
+    for (i = 0; teams[team].greenname[i]; i++)
+        teams[team].greenname[i] += 128;
+
+    Q_snprintf(cell, sizeof(cell), "%15s", teams[team].greenname);
+    gi.configstring(0x625 + team * 2, cell);
+}
+
+// Whether somebody can go onto a team, by its name, by its joincode or from the menu,
+// and says why if they cannot.  v2.75 let whoever was invited or had the joincode onto a
+// team that was full, and with match_latejoin 3 everybody, warmup or not.  In a match,
+// `team <name>` was a way around what `switchteam` asks for.
+bool OSP_mayJoin(edict_t *ent, int team)
+{
+    int         invited = ent->client->resp.osp_r078;
+
+    if (ent->client->resp.team == team) {
+        gi.cprintf(ent, PRINT_HIGH, "You are already on \"%s\"!\n",
+                   teams[team].netname);
+        return false;
+    }
+
+    if (OSP_isLockedOut(ent, team)) {
+        gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[team].netname);
+        return false;
+    }
+
+    if (OSP_teamCount(team) >= (int)team_maxplayers->value) {
+        if (invited && invited != team + 1)
+            gi.cprintf(ent, PRINT_HIGH,
+                       "You have been invited to join only team %s\n",
+                       teams[invited - 1].greenname);
+        else
+            gi.cprintf(ent, PRINT_HIGH, "\"%s\" is full.\n",
+                       teams[team].netname);
+        return false;
+    }
+
+    if (sync_stat == 4 && ent->client->resp.entered == ENTERED_ENTERED &&
+        (int)match_latejoin->value < 2 && invited != team + 1) {
+        gi.cprintf(ent, PRINT_HIGH, "You need to be invited to switch teams.\n");
+        return false;
+    }
+    return true;
+}
+
 // Put a client on a team. `team` == 2 means "no team yet, pick one": the mod
 // then tries the client's remembered default team first (OSP_defaultTeam), and
 // failing that balances by head count, breaking ties towards team 0 and never
@@ -161,6 +223,16 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
         }
     }
 
+    // Whoever is on the other team leaves it, with all that goes with it.  v2.75 only took
+    // them off the count: a captain was not replaced, and a locked team stayed locked when
+    // the last one on it had gone that way, so that nobody could get onto it any more.
+    if (ent->client->resp.team != 2)
+        OSP_removeTeamMember(ent, true);
+
+    // A duellist's slot is named after them, whichever way they get into it.
+    if (m_mode == 3)
+        return OSP_1v1Slot(ent, team);
+
     ent->client->resp.team = team;
     ent->client->resp.osp_removed = false;
     ent->client->resp.osp_invited = false;
@@ -172,7 +244,8 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
         gi.WriteString(tmp);
         gi.unicast(ent, true);
 
-        Q_snprintf(tmp, sizeof(tmp), "set default_teamname %s\n",
+        // team_a_name can have a space in it.
+        Q_snprintf(tmp, sizeof(tmp), "set default_teamname \"%s\"\n",
                    teams[team].netname);
         Q_strlcpy(ent->osp_e3a0, teams[team].netname, sizeof(ent->osp_e3a0));
         gi.WriteByte(svc_stufftext);
@@ -239,11 +312,16 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
 }
 
 // The "I always play for <name>/<skin>" path. `defaultteam` stores a name and
-// a skin on the edict; on connect this matches them against the two teams and,
+// a skin on the edict; on joining this matches them against the two teams and,
 // if the team it picks is still empty, renames/reskins that team to suit --
 // swapping the two teams' names or skins over if the other one is in the way.
 // Everybody has such a name once they have been on a team, so v2.75 let them all
 // back into it when it was locked, as long as the other one was not.
+//
+// The team with their name is theirs, and otherwise one that is empty, as commands.txt
+// says and the menu offers.  v2.75 tested for the opposite: unless a team had their name
+// or their skin they went onto one with somebody on it, the first one if both had, which
+// put everybody who came from another server onto the same team.
 // gamex86.dll: 10037A9C..1003820B
 // gamei386.so: 00063F90..000649C9
 bool OSP_defaultTeam(edict_t *ent)
@@ -252,21 +330,28 @@ bool OSP_defaultTeam(edict_t *ent)
     int         team;
     int         i;
     edict_t     *p;
+    int         fit;
+    int         best;
     int         k;
 
     team = 2;
     if (!ent->osp_e3a0[0])
         return false;
 
+    best = 0;
     for (k = 1; k >= 0; k--) {
         if (OSP_isLockedOut(ent, k))
             continue;
-        if (OSP_teamCount(k))
+        fit = 0;
+        if (!Q_stricmp(teams[k].netname, ent->osp_e3a0))
+            fit = 4;
+        else if (!OSP_teamCount(k))
+            fit = 2;
+        if (!Q_stricmp(teams[k].skin, ent->osp_e3b0))
+            fit++;
+        if (fit && fit >= best) {
+            best = fit;
             team = k;
-        if (!Q_stricmp(teams[k].skin, ent->osp_e3b0) ||
-            !Q_stricmp(teams[k].netname, ent->osp_e3a0)) {
-            team = k;
-            break;
         }
     }
 
@@ -274,34 +359,20 @@ bool OSP_defaultTeam(edict_t *ent)
         return false;
 
     if (!OSP_teamCount(team)) {
-        if (Q_stricmp(teams[1 - team].netname, ent->osp_e3a0)) {
-            if (Q_stricmp(teams[team].netname, ent->osp_e3a0))
-                OSP_Stats_TeamRename(teams[team].netname, ent->osp_e3a0);
-            Q_strlcpy(teams[team].netname, ent->osp_e3a0, 16);
-            Q_strlcpy(teams[team].greenname, ent->osp_e3a0, 16);
-            {
-
-                for (i = 0; i < strlen(teams[team].greenname); i++)
-                    teams[team].greenname[i] += 128;
-            }
-            Q_snprintf(msgbuf, sizeof(msgbuf), "%15s", teams[team].greenname);
-            gi.configstring(0x625 + team * 2, msgbuf);
-        } else if (!OSP_teamCount(1 - team)) {
+        if (Q_stricmp(teams[1 - team].netname, ent->osp_e3a0))
+            OSP_nameTeam(team, ent->osp_e3a0);
+        else if (!OSP_teamCount(1 - team)) {
             // The name we want is the OTHER team's and that team is empty, so
             // hand it our name and take theirs.
-            Q_strlcpy(teams[1 - team].netname, teams[team].netname, 16);
-            Q_strlcpy(teams[team].netname, ent->osp_e3a0, 16);
-            Q_strlcpy(teams[team].greenname, ent->osp_e3a0, 16);
-            {
-
-                for (i = 0; i < strlen(teams[team].greenname); i++)
-                    teams[team].greenname[i] += 128;
-            }
-            Q_snprintf(msgbuf, sizeof(msgbuf), "%15s", teams[team].greenname);
-            gi.configstring(0x625 + team * 2, msgbuf);
+            OSP_nameTeam(1 - team, teams[team].netname);
+            OSP_nameTeam(team, ent->osp_e3a0);
         }
 
-        if (Q_stricmp(teams[1 - team].skin, ent->osp_e3b0))
+        // "Players cannot change default teamskins": v2.75 did not ask a client for a skin
+        // of its own then, and took one all the same from whoever sent it.
+        if ((int)team_lockskin->value)
+            ;
+        else if (Q_stricmp(teams[1 - team].skin, ent->osp_e3b0))
             Q_strlcpy(teams[team].skin, ent->osp_e3b0, sizeof(teams[team].skin));
         else if (!OSP_teamCount(1 - team)) {
             Q_strlcpy(teams[1 - team].skin, teams[team].skin,
@@ -312,6 +383,8 @@ bool OSP_defaultTeam(edict_t *ent)
         return false;
 
     ent->client->resp.team = team;
+    ent->client->resp.osp_removed = false;
+    ent->client->resp.osp_invited = false;
     OSP_Stats_TeamJoin(ent);
 
     if (!(ent->flags & FL_OSP_NOCMD)) {
@@ -373,34 +446,21 @@ bool OSP_defaultTeam(edict_t *ent)
     return true;
 }
 
-// 1v1 (m_mode 3): the "teams" are the two duellists, so the only choice is
-// which of the two slots is free. The winner keeps their slot between rounds,
-// which is why this renames the team to the player rather than the reverse.
-// gamex86.dll: 1003820B..10038418
-// gamei386.so: 000649CC..00064C01
-bool OSP_1v1Team(edict_t *ent)
+// A duellist takes one of the two slots, which is called what they are.  v2.75 left a slot
+// its name if the other one had theirs, which could be from the last time that they played.
+// When the same two came back in the other order, or one of them moved over, each was
+// announced, and logged, under the name of the other.  And `team <slot>` never changed it.
+static bool OSP_1v1Slot(edict_t *ent, int team)
 {
+    char        nick[16];
     char        tmp[64];
-    int         t;
-    int         team;
 
-    team = 2;
-    for (t = 1; t >= 0; t--)
-        if (!OSP_teamCount(t))
-            team = t;
+    Q_strlcpy(nick, ent->client->pers.netname, sizeof(nick));
+    OSP_stripStuffChars(nick);
 
-    if (team == 2)
-        return false;
-
-    if (Q_stricmp(teams[1 - team].netname, ent->client->pers.netname)) {
-        if (strcmp(teams[team].netname, ent->client->pers.netname))
-            OSP_Stats_TeamRename(teams[team].netname, ent->client->pers.netname);
-        Q_strlcpy(teams[team].netname, ent->client->pers.netname, 16);
-        Q_strlcpy(teams[team].greenname, ent->client->pers.greenname, 16);
-        OSP_stripStuffChars(teams[team].netname);
-        Q_snprintf(tmp, sizeof(tmp), "%15s", teams[team].greenname);
-        gi.configstring(0x625 + team * 2, tmp);
-    }
+    if (!Q_stricmp(teams[1 - team].netname, nick) && !OSP_teamCount(1 - team))
+        OSP_nameTeam(1 - team, teams[team].netname);
+    OSP_nameTeam(team, nick);
 
     ent->client->resp.team = team;
     OSP_Stats_TeamJoin(ent);
@@ -412,6 +472,27 @@ bool OSP_1v1Team(edict_t *ent)
         OSP_clientConfigString(ent, 0x625 + (1 - team) * 2, tmp);
     }
     return true;
+}
+
+// 1v1 (m_mode 3): the "teams" are the two duellists, so the only choice is
+// which of the two slots is free. The winner keeps their slot between rounds,
+// which is why this renames the team to the player rather than the reverse.
+// gamex86.dll: 1003820B..10038418
+// gamei386.so: 000649CC..00064C01
+bool OSP_1v1Team(edict_t *ent)
+{
+    int         t;
+    int         team;
+
+    team = 2;
+    for (t = 1; t >= 0; t--)
+        if (!OSP_teamCount(t))
+            team = t;
+
+    if (team == 2)
+        return false;
+
+    return OSP_addTeamMember(ent, team);
 }
 
 // The 1v1 waiting line: p_order[] has the client numbers, p_ordered is how many there are,
@@ -677,8 +758,8 @@ bool OSP_readdTeamMember(edict_t *ent)
         return false;
     }
 
-    OSP_Stats_TeamJoin(ent);
-    ent->client->resp.team = ent->client->resp.osp_r2cc;
+    ent->client->resp.team = team;
+    OSP_Stats_TeamJoin(ent);        // v2.75 wrote down the team they had before
     ent->client->resp.osp_removed = false;
     ent->client->resp.osp_invited = false;
 
@@ -743,6 +824,9 @@ void OSP_initTeamFrags(edict_t *ent)
     int         teamidx;
 
     teamidx = ent->client->resp.team;
+    if (teamidx == 2)
+        return;
+
     if (!(ent->flags & FL_OSP_NOCMD)) {
         if (!(int)fraglimit->value) {
             Q_snprintf(tmp, sizeof(tmp), "(%i) %i", ent->client->resp.score, teams[teamidx].osp_m0f8);
@@ -777,6 +861,9 @@ void OSP_playerTeamFrags(edict_t *ent)
     int         teamidx;
 
     teamidx = ent->client->resp.team;
+    if (teamidx == 2)
+        return;
+
     for (i = 1; i <= game.maxclients; i++) {
         other = g_edicts + i;
         if (!other->inuse || !other->client || (other->flags & FL_OSP_BOT) ||
@@ -994,6 +1081,11 @@ void OSP_teamname_cmd(edict_t *ent)
     }
     pname[j] = 0;
 
+    if (!pname[0]) {
+        gi.cprintf(ent, PRINT_HIGH, "Sorry, a team needs a name.\n");
+        return;
+    }
+
     if (!Q_stricmp(pname, teams[1 - tnum].netname)) {
         gi.cprintf(ent, PRINT_HIGH, "Sorry, cannot use same name for both teams.\n");
         return;
@@ -1001,14 +1093,7 @@ void OSP_teamname_cmd(edict_t *ent)
 
     gi.bprintf(PRINT_HIGH, "Team \"%s\" renamed to \"%s\"\n",
                teams[tnum].netname, pname);
-    OSP_Stats_TeamRename(teams[tnum].netname, pname);
-    Q_strlcpy(teams[tnum].netname, pname, sizeof(teams[tnum].netname));
-    Q_strlcpy(teams[tnum].greenname, pname, sizeof(teams[tnum].greenname));
-    for (i = 0; i < strlen(teams[tnum].greenname); i++)
-        teams[tnum].greenname[i] += 128;
-
-    Q_snprintf(buf, sizeof(buf), "%15s", teams[tnum].greenname);
-    gi.configstring(0x625 + tnum * 2, buf);
+    OSP_nameTeam(tnum, pname);
     Q_snprintf(cmd, sizeof(cmd), "set default_teamname \"%s\"\n", pname);
 
     for (i = 1; i <= game.maxclients; i++) {
@@ -1042,6 +1127,7 @@ void OSP_teamname_cmd(edict_t *ent)
 void OSP_teamskin_cmd(edict_t *ent)
 {
     char        stuff[320];
+    char        skin[MAX_QPATH];
     edict_t     *p;
     int         t;
     int         teamidx;
@@ -1067,15 +1153,23 @@ void OSP_teamskin_cmd(edict_t *ent)
         return;
     }
 
-    if (!Q_stricmp(gi.argv(1), teams[1 - teamidx].skin)) {
+    // What it comes down to is what is compared, and announced.  "male/grunt;" was not
+    // the same as the other team's "male/grunt".
+    Q_strlcpy(skin, gi.argv(1), sizeof(skin));
+    OSP_stripStuffChars(skin);
+    if (!skin[0]) {
+        gi.cprintf(ent, PRINT_HIGH, "Sorry, a team needs a skin.\n");
+        return;
+    }
+
+    if (!Q_stricmp(skin, teams[1 - teamidx].skin)) {
         gi.cprintf(ent, PRINT_HIGH, "Sorry, cannot use same skin for both teams.\n");
         return;
     }
 
     gi.bprintf(PRINT_HIGH, "Team %s skin changed to \"%s\"\n",
-               teams[teamidx].greenname, gi.argv(1));
-    Q_strlcpy(teams[teamidx].skin, gi.argv(1), sizeof(teams[teamidx].skin));
-    OSP_stripStuffChars(teams[teamidx].skin);
+               teams[teamidx].greenname, skin);
+    Q_strlcpy(teams[teamidx].skin, skin, sizeof(teams[teamidx].skin));
     Q_snprintf(stuff, sizeof(stuff), "skin %s; set default_teamskin %s\n",
                teams[teamidx].skin, teams[teamidx].skin);
 
@@ -1105,26 +1199,15 @@ void OSP_teamskin_cmd(edict_t *ent)
 // `team [<name>]`. `name` non-NULL is the OSP_joincode_cmd entry, which has
 // already picked the team; otherwise the name comes from the command line.
 // resp.osp_r078 is the pending invitation: 1 or 2 meaning "invited to team
-// 0 or 1", and it is what lets a player past that team being locked or full.
+// 0 or 1", and it is what lets a player past that team being locked.
 // gamex86.dll: 10039E6B..1003A309
 // gamei386.so: 00066A40..00066FB4
 void OSP_teamjoin_cmd(edict_t *ent, char *name)
 {
     char        teamname[32];
     int         i;
-    int         invited;
-
-    invited = ent->client->resp.osp_r078;
 
     // `team` alone only asks which one they are on.
-    if (gi.argc() > 1 && OSP_refuseReferee(ent))
-        return;
-
-    if (m_mode == 3 && ent->client->resp.entered != ENTERED_ENTERED) {
-        if (!OSP_1v1AllowJoin(ent))
-            return;
-    }
-
     if (gi.argc() == 1) {
         if (ent->client->resp.team == 2) {
             gi.cprintf(ent, PRINT_HIGH, "You aren't currently on any team.\n");
@@ -1133,6 +1216,14 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
         gi.cprintf(ent, PRINT_HIGH, "You are on team \"%s\"\n",
                    teams[ent->client->resp.team].netname);
         return;
+    }
+
+    if (OSP_refuseReferee(ent))
+        return;
+
+    if (m_mode == 3 && ent->client->resp.entered != ENTERED_ENTERED) {
+        if (!OSP_1v1AllowJoin(ent))
+            return;
     }
 
     if (name)
@@ -1150,65 +1241,47 @@ void OSP_teamjoin_cmd(edict_t *ent, char *name)
 
     for (i = 0; i < 2; i++) {
         if (!Q_stricmp(teamname, teams[i].netname)) {
-            if (!((OSP_teamCount(i) >= (int)team_maxplayers->value && !invited &&
-                   (m_mode != 2 ||
-                    ((int)match_latejoin->value <= 2 &&
-                     (sync_stat <= 2 ||
-                      (int)match_latejoin->value != 2 ||
-                      OSP_teamCount(i) >= (int)team_maxplayers->value)))) ||
-                  OSP_isLockedOut(ent, i))) {
-                if (invited) {
-                    if (i != invited - 1 &&
-                        OSP_teamCount(i) >= (int)team_maxplayers->value) {
-                        gi.cprintf(ent, PRINT_HIGH,
-                                   "You have been invited to join only team %s\n",
-                                   teams[invited - 1].greenname);
-                        return;
-                    }
-                    ent->client->resp.osp_r078 = 0;
-                }
-
-                if (ent->client->resp.team != 2) {
-                    ent->client->pers.score = 0;
-                    ent->client->resp.osp_r0a0 = 0;
-                }
-                ent->client->resp.osp_r20c = 0;
-                OSP_addTeamMember(ent, i);
-
-                if (sync_stat < 4 && ent->client->resp.entered == ENTERED_ENTERED &&
-                    !(ent->flags & FL_OSP_BOT))
-                    OSP_notready_cmd(ent, true);
-
-                if (ent->client->resp.entered != ENTERED_ENTERED) {
-                    active_clients++;
-                    ent->client->chase_target = NULL;
-                    ent->client->resp.entered = ENTERED_ENTERED;
-                    ent->client->resp.osp_r240 = 0;
-                    ent->client->osp_t040 = 0;
-                    ent->client->osp_t03c = NULL;
-                    if (!ent->client->resp.osp_r030) {
-                        ent->client->resp.osp_r030 = 1;
-                        ent->client->resp.enterframe = level.framenum;
-                    } else
-                        ent->client->resp.enterframe =
-                            level.framenum - ent->client->resp.osp_r2d4;
-                    ent->client->resp.score = ent->client->resp.osp_r248;
-                    ent->client->resp.osp_r0a0--;
-                    ent->client->resp.osp_r09c--;
-                    EntityListAdd(ent);
-                    OSP_Stats_PlayerEnter(ent);
-                }
-
-                if (sync_stat > 2)
-                    OSP_initTeamFrags(ent);
-                OSP_setShowParams();
+            if (!OSP_mayJoin(ent, i))
                 return;
+
+            ent->client->resp.osp_r078 = 0;
+            if (ent->client->resp.team != 2) {
+                ent->client->pers.score = 0;
+                ent->client->resp.osp_r0a0 = 0;
+            }
+            ent->client->resp.osp_r20c = 0;
+            OSP_addTeamMember(ent, i);
+
+            if (sync_stat < 4 && ent->client->resp.entered == ENTERED_ENTERED &&
+                !(ent->flags & FL_OSP_BOT))
+                OSP_notready_cmd(ent, true);
+
+            if (ent->client->resp.entered != ENTERED_ENTERED) {
+                active_clients++;
+                ent->client->chase_target = NULL;
+                ent->client->resp.entered = ENTERED_ENTERED;
+                ent->client->resp.osp_r240 = 0;
+                ent->client->osp_t040 = 0;
+                ent->client->osp_t03c = NULL;
+                if (!ent->client->resp.osp_r030) {
+                    ent->client->resp.osp_r030 = 1;
+                    ent->client->resp.enterframe = level.framenum;
+                } else
+                    ent->client->resp.enterframe =
+                        level.framenum - ent->client->resp.osp_r2d4;
+                ent->client->resp.score = ent->client->resp.osp_r248;
+                ent->client->resp.osp_r0a0--;
+                ent->client->resp.osp_r09c--;
+                // like every other way into the game; in 1v1 v2.75 told nobody
+                gi.bprintf(PRINT_HIGH, "%s entered the game (clients = %i)\n",
+                           ent->client->pers.netname, active_clients);
+                EntityListAdd(ent);
+                OSP_Stats_PlayerEnter(ent);
             }
 
-            if (OSP_isLockedOut(ent, i))
-                gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[i].netname);
-            else
-                gi.cprintf(ent, PRINT_HIGH, "\"%s\" is full.\n", teams[i].netname);
+            if (sync_stat > 2)
+                OSP_initTeamFrags(ent);
+            OSP_setShowParams();
             return;
         }
     }
@@ -1260,10 +1333,13 @@ void OSP_switchteam_cmd(edict_t *ent)
             return;
         }
 
+        // v2.75 took the captaincy away again from whoever had just been told that they had
+        // it, and the team they came to had no captain.  It also left them invited: when they
+        // had switched back, nobody could invite them any more.
         OSP_removeTeamMember(ent, false);
         ent->client->resp.osp_r2cc = 1 - team;
         OSP_readdTeamMember(ent);
-        ent->client->resp.osp_r2c4 = 0;
+        ent->client->resp.osp_r078 = 0;
         ent->client->resp.osp_r20c = 0;
         ent->client->pers.score = 0;
 
@@ -1296,6 +1372,10 @@ void OSP_teaminvite_cmd(edict_t *ent)
     }
     if (!ent->client->resp.osp_r2c4) {
         gi.cprintf(ent, PRINT_HIGH, "Only captains can invite others!\n");
+        return;
+    }
+    if (gi.argc() == 1) {
+        gi.cprintf(ent, PRINT_HIGH, "Usage: invite <player_name>\n");
         return;
     }
 
@@ -1362,9 +1442,7 @@ void OSP_dropInvitation(edict_t *ent)
 }
 
 // lock/unlock/readyteam/notreadyteam share one shape: a captain acts on their
-// own team, a referee names the team on the command line.  The real image
-// prints "Ref: Usage: unlockteam <teamname>" from BOTH lock and unlock -- the
-// mod's own copy-paste, reproduced here.
+// own team, a referee names the team on the command line.
 // gamex86.dll: 1003A71B..1003A856
 // gamei386.so: 00067490..000675EA
 void OSP_lockteam_cmd(edict_t *ent)
@@ -1381,7 +1459,7 @@ void OSP_lockteam_cmd(edict_t *ent)
 
     if (ent->osp_e39c) {
         if (ent->client->resp.entered != ENTERED_ENTERED && gi.argc() == 1) {
-            gi.cprintf(ent, PRINT_HIGH, "Ref: Usage: unlockteam <teamname>\n");
+            gi.cprintf(ent, PRINT_HIGH, "Ref: Usage: lockteam <teamname>\n");
             return;
         }
 
@@ -1564,6 +1642,17 @@ void OSP_notreadyteam_cmd(edict_t *ent)
     gi.bprintf(PRINT_HIGH, "Team \"%s\" is NOT ready!\n", teams[teamidx].greenname);
 }
 
+// A bot gives no orders, and nobody else could be captain while one was.
+static bool OSP_refuseBotCaptain(edict_t *ent, edict_t *bot)
+{
+    if (!(bot->flags & FL_OSP_BOT))
+        return false;
+
+    gi.cprintf(ent, PRINT_HIGH, "\"%s\" is a bot, and cannot be team captain.\n",
+               bot->client->pers.netname);
+    return true;
+}
+
 // `captain` with no argument reports the captain; a captain naming a player
 // hands the job over; a referee names a team, and with two arguments names a
 // team and a player. resp.osp_r2c4 is the captain flag throughout.
@@ -1629,6 +1718,9 @@ void OSP_captain_cmd(edict_t *ent)
                 Q_stricmp(OSP_args(), other->client->pers.netname))
                 continue;
 
+            if (OSP_refuseBotCaptain(ent, other))
+                return;
+
             gi.cprintf(ent, PRINT_HIGH, "Team captain is now \"%s\"\n",
                        other->client->pers.netname);
             gi.cprintf(other, PRINT_HIGH, "You are now team captain.\n");
@@ -1668,11 +1760,14 @@ void OSP_captain_cmd(edict_t *ent)
                 Q_stricmp(gi.argv(2), other->client->pers.netname))
                 continue;
 
+            if (OSP_refuseBotCaptain(ent, other))
+                return;
+
             gi.cprintf(ent, PRINT_HIGH, "Team captain is now \"%s\"\n",
                        other->client->pers.netname);
             gi.cprintf(other, PRINT_HIGH, "You are now team captain.\n");
             other->client->resp.osp_r2c4 = 1;
-            if (prevcap >= 0) {
+            if (prevcap >= 0 && prevcap != i) {
                 g_edicts[prevcap].client->resp.osp_r2c4 = 0;
                 gi.cprintf(g_edicts + prevcap, PRINT_HIGH, "Team captain is now \"%s\"\n",
                            other->client->pers.netname);
@@ -1987,7 +2082,10 @@ void OSP_findTeamWinner(void)
 
 // A tied match: mode 1 is sudden death straight away, mode 2 always adds time,
 // anything else adds time until `count` reaches team_overtime_count and then
-// falls back to sudden death. `frag_offset` is what makes the next frag win.
+// falls back to sudden death. `frag_offset` is what makes the next frag win.  In v2.75
+// it was the teams' score plus one, less one for every suicide, and nobody reads more out
+// of it than whether it is 0.  It was that for a tie at -1: both teams had one suicide
+// more than they had frags, and sudden death was announced anew in every frame.
 // gamex86.dll: 1003BFAB..1003C185
 // gamei386.so: 00068DF4..0006910B
 bool OSP_overtimeWork(int count)
@@ -1996,7 +2094,7 @@ bool OSP_overtimeWork(int count)
         return false;
 
     if ((int)team_overtime_mode->value == 1) {
-        frag_offset = teams[0].osp_m0f8 + 1;
+        frag_offset = 1;
         gi.bprintf(PRINT_HIGH, "Tied match!! Sudden Death mode in effect!!!\n");
         return true;
     }
@@ -2017,7 +2115,7 @@ bool OSP_overtimeWork(int count)
     }
 
     if (count >= (int)team_overtime_count->value) {
-        frag_offset = teams[0].osp_m0f8 + 1;
+        frag_offset = 1;
         gi.bprintf(PRINT_HIGH, "Tied match!! Sudden Death mode now in effect!!!\n");
         return true;
     }

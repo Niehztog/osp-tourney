@@ -560,6 +560,12 @@ here, and so is everything the audit it asked for turned up afterwards.
   logs had them leave it, and in regular DM they came back into the game with the score
   from the level before. If they changed their name while they loaded, a place in the next
   duel had it, although they had not asked for one.
+* If one of two players left the game while the countdown ran, the match could begin with
+  the other one alone. In a qualifier it always did when they disconnected. With teams and
+  in 1v1 it did when they chose to observe from the menu, or had just pressed F1:
+  `OSP_notready_cmd` takes the countdown back, but it has a limit on how fast somebody may
+  type, and then it did nothing at all. Now that only limits how often everybody is told.
+  In a qualifier the countdown still goes on when somebody leaves, as long as two are there.
 * A vote that still ran when the countdown before a match was over was only switched
   off, and what was left of it got into the next one. Whoever had voted was told "You
   have already voted!", the old "no" votes counted, and a mistyped `vote` during the
@@ -692,8 +698,41 @@ here, and so is everything the audit it asked for turned up afterwards.
   and one that belongs to no word disappeared.
 * `invprev` with nothing selected looked in front of the inventory, and `invuse` took that
   for an item that one has. `give` crashed the server if the item is not allowed there.
+* Whoever won a duel could be announced, and written down, under the other one's name. A
+  slot of 1v1 is called what its duellist is called, but v2.75 left it its old name if the
+  other slot had theirs, be it from the duel before: it was enough for the same two to come
+  back in the other order, or for one of them to move over while they were alone.
+  `team <slot>` never changed the name at all.
 * The waiting line of 1v1 had room for 25. Whoever connected when it was full was not in it
   then or later, however short it became.
+* `team <name>` and the menu took somebody off one team and put them on the other without
+  the rest that goes with it. If they were its captain, the old team had none any more. If
+  they were its last player and it was locked, it stayed so, and nobody could get onto it
+  until the level ended.
+* A team could have more than `team_maxplayers`: for anybody with its joincode or an
+  invitation, and with `match_latejoin 3` for everybody, in warmup, too.
+* With `match_latejoin 0` or `1`, `team <name>` was a way around the invitation that
+  `switchteam` asks for. And a player who had gone to watch could come back with
+  `observe`, but not with `join` in match FFA nor with "Join <team>" or "Enter the Game"
+  in the menus, which said that they were latecomers.
+* `switchteam` told a player that they were the captain of their new team, and took it away
+  from them in the same moment. It also left them invited, so that nobody could invite them
+  back. To change teams with the menu set a player's score to what it had been when they
+  last went to observe.
+* A referee who named the present captain as captain left the team without one, and a
+  captain could hand the captaincy to a bot, who never gives it back.
+* `team_lockskin 1` kept the mod from asking a client for a skin of its own, but it took one
+  from whoever sent it all the same. Somebody with a `default_teamname` and a
+  `default_teamskin` that no team had was put onto a team with players on it, the first one
+  if there were two; commands.txt and the menu promise them the empty one, and the smaller
+  one is right if there is none.
+* A team could have no name or no skin, or the same skin as the other one: `teamskin
+  "male/grunt;"` was not the same until the `;` was taken out of it.
+* `team` alone told somebody who was waiting for a duel that it was not their turn, and
+  the statistics had a player who rejoins a team join none.
+* If a match was tied below zero when the time was up, at -1 to -1, "Sudden Death mode in
+  effect" was announced in every frame until somebody died. `frag_offset` was the score of
+  both teams plus one, and 0 of it means that there is no sudden death.
 * A name in `players.txt` that is reserved for an address was for anybody who claimed to
   have it. The server writes the address of a client into its userinfo when it connects,
   but v2.75 also read it there when somebody changed their name, and then the userinfo is

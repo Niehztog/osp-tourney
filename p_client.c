@@ -299,9 +299,6 @@ static void ClientObituary(edict_t *self, edict_t *inflictor, edict_t *attacker)
 
                     if (m_mode == 2)
                         OSP_playerTeamFrags(self);
-
-                    if (frag_offset)
-                        frag_offset--;
                 }
 
                 OSP_DoRankSort();
@@ -489,9 +486,6 @@ static void ClientObituary(edict_t *self, edict_t *inflictor, edict_t *attacker)
 
                 if (m_mode == 2)
                     OSP_playerTeamFrags(self);
-
-                if (frag_offset)
-                    frag_offset--;
             }
         }
     }
@@ -1987,7 +1981,8 @@ void ClientDisconnect(edict_t *ent)
                 OSP_removeTeamMember(ent, true);
             if (ent->client->resp.osp_r20c)
                 OSP_notready_cmd(ent, true);
-        }
+        } else if (m_mode == 1 && active_clients < 2)
+            OSP_notready_cmd(ent, true);    // v2.75 began the match with one player
     } else
         tno = 2;
 

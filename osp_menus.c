@@ -756,15 +756,12 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
 {
     int     tnum;
     int     pick;
-    int     invited;
     int     i;
 
     tnum = *(int *)p->arg;
-    invited = ent->client->resp.osp_r078;
 
     if (ent->client->resp.team == tnum) {
-        gi.cprintf(ent, PRINT_HIGH, "You are already on \"%s\"!\n",
-                   teams[tnum].netname);
+        OSP_mayJoin(ent, tnum);     // says so
         return;
     }
 
@@ -778,8 +775,7 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
         return;
     }
 
-    if (sync_stat == 4 && !invited && (int)match_latejoin->value <= 1) {
-        gi.cprintf(ent, PRINT_HIGH, "Match in progress. You can only observe.\n");
+    if (OSP_refuseLatecomer(ent)) {
         PMenu_Close(ent);
         return;
     }
@@ -808,34 +804,11 @@ void OSP_joinTeam_menu(edict_t *ent, pmenu_t *p)
     if (m_mode == 3 && OSP_1v1Team(ent))
         goto joined;
 
-    if ((!(OSP_teamCount(tnum) >= (int)team_maxplayers->value && !invited)
-         || (m_mode == 2 && ((int)match_latejoin->value > 2
-                             || (sync_stat > 2 && (int)match_latejoin->value == 2 &&
-                                 OSP_teamCount(tnum) < (int)team_maxplayers->value))))
-        && !OSP_isLockedOut(ent, tnum)) {
-        if (invited) {
-            if (tnum != invited - 1 &&
-                OSP_teamCount(tnum) >= (int)team_maxplayers->value) {
-                gi.cprintf(ent, PRINT_HIGH,
-                           "You've been invited to join only team %s\n",
-                           teams[invited - 1].greenname);
-                return;
-            }
-            ent->client->resp.osp_r078 = 0;
-        }
-
-        if (!OSP_addTeamMember(ent, tnum))
-            return;
-        goto joined;
-    } else {
-        if (OSP_isLockedOut(ent, tnum))
-            gi.cprintf(ent, PRINT_HIGH, "\"%s\" is locked.\n", teams[tnum].netname);
-        else
-            gi.cprintf(ent, PRINT_HIGH, "\"%s\" is full.\n", teams[tnum].netname);
+    if (!OSP_mayJoin(ent, tnum) || !OSP_addTeamMember(ent, tnum))
         return;
-    }
 
 joined:
+    ent->client->resp.osp_r078 = 0;
     if (ent->client->resp.entered != ENTERED_ENTERED) {
         active_clients++;
         ent->client->chase_target = NULL;
@@ -856,9 +829,12 @@ joined:
                    ent->client->pers.netname, active_clients);
         EntityListAdd(ent);
         OSP_Stats_PlayerEnter(ent);
+
+        // Whoever only changes teams keeps the score they have.  In v2.75 they had the one
+        // from when they had last gone to observe.
+        ent->client->resp.score = ent->client->resp.osp_r248;
     }
 
-    ent->client->resp.score = ent->client->resp.osp_r248;
     ent->client->resp.osp_r0a0--;
     ent->client->resp.osp_r010 -= 2;
     OSP_notready_cmd(ent, true);
@@ -898,8 +874,7 @@ int OSP_updateDMMenu(edict_t *ent)
     // the loaded library.  Copying the rows per client (p_menu.c departure 2)
     // does not reach this: what is latched is the template every copy is taken
     // from.
-    if (ent->osp_e39c == 1 ||
-        (sync_stat == 4 && (int)match_latejoin->value <= 1))
+    if (ent->osp_e39c == 1 || OSP_isLatecomer(ent))
         RegDM_Menu[4].SelectFunc = NULL;
     else
         RegDM_Menu[4].SelectFunc = OSP_dmReturn_menu;
@@ -988,11 +963,8 @@ void OSP_dmReturn_menu(edict_t *ent, pmenu_t *p)
         if (OSP_refuseReferee(ent))
             return;
 
-        if (sync_stat == 4 && (int)match_latejoin->value <= 1) {
-            gi.cprintf(ent, PRINT_HIGH,
-                       "Sorry, you cannot enter a match in progress\n");
+        if (OSP_refuseLatecomer(ent))
             return;
-        }
 
         active_clients++;
         ent->client->chase_target = NULL;
