@@ -868,6 +868,8 @@ static edict_t *SelectRandomDeathmatchSpawnPoint(edict_t *ent)
         count++;
         range = PlayersRangeFromSpot(spot, ent);
         if (range < range1) {
+            range2 = range1;
+            spot2 = spot1;
             range1 = range;
             spot1 = spot;
         } else if (range < range2) {
@@ -879,13 +881,14 @@ static edict_t *SelectRandomDeathmatchSpawnPoint(edict_t *ent)
     if (!count)
         return NULL;
 
-    if (count <= 2) {
+    // Nobody came to the last two places of a level as long as nobody else was there: none
+    // is the closest then, and two were taken off all the same.
+    if (count <= 2 || (range1 == 0 && range2 == 0))
         spot1 = spot2 = NULL;
-    } else
-        count -= 2;
-
-    if (range1 == 0 && range2 == 0)
-        spot1 = spot2 = NULL;
+    if (spot1)
+        count--;
+    if (spot2)
+        count--;
 
     selection = Q_rand_uniform(count);
 
@@ -1134,7 +1137,11 @@ static void PutClientInServer(edict_t *ent);
 
 void respawn(edict_t *self)
 {
-    CopyToBodyQue(self);
+    // Somebody who waits for a free place to spawn comes by here with every move, and so
+    // does whoever joins the game, and they leave no body.  v2.75 took one of the eight
+    // bodies on the level away each time.
+    if (self->client->resp.osp_r240 == 2)
+        CopyToBodyQue(self);
     PutClientInServer(self);
 
     // add a teleportation effect
@@ -1435,7 +1442,7 @@ static void ClientBeginDeathmatch(edict_t *ent)
             ent->client->resp.team = 2;
         ent->client->resp.osp_r204 = OSP_initID();
 
-        if (m_mode == 3 && OSP_teamCount(0) && OSP_teamCount(0))
+        if (m_mode == 3 && OSP_teamCount(0) && OSP_teamCount(1))
             ent->client->resp.osp_r02c = 1;
     }
 

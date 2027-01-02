@@ -204,13 +204,13 @@ static void InitGame(void)
     game.helpmessage2[0] = 0;
 
     // initialize all entities for this game
-    game.maxentities = Q_clip(maxentities->value, (int)game.maxclients + 1, game.csr.max_edicts);
+    game.maxclients = maxclients->value;
+    game.maxentities = Q_clip(maxentities->value, game.maxclients + 1, game.csr.max_edicts);
     g_edicts = gi.TagMalloc(game.maxentities * sizeof(g_edicts[0]), TAG_GAME);
     globals.edicts = g_edicts;
     globals.max_edicts = game.maxentities;
 
     // initialize all clients for this game
-    game.maxclients = maxclients->value;
     game.clients = gi.TagMalloc(game.maxclients * sizeof(game.clients[0]), TAG_GAME);
     globals.num_edicts = game.maxclients + 1;
 
@@ -887,7 +887,7 @@ static void G_RunFrame(void)
                     continue;
                 gi.centerprintf(ent, "%s", buf);
                 gi.WriteByte(svc_stufftext);
-                gi.WriteString("play misc/secret.wav");
+                gi.WriteString("play misc/secret.wav\n");
                 gi.unicast(ent, false);
             }
         }

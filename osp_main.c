@@ -1355,7 +1355,7 @@ void OSP_DoRankSort(void)
             // Plain DM: the leader chases second place, everybody else the
             // leader.
             if (!i) {
-                if (active_clients > 1)
+                if (count > 1)
                     p->client->resp.osp_r0a8 = score[1];
                 else
                     p->client->resp.osp_r0a8 = 0;
@@ -1579,17 +1579,17 @@ void OSP_checkAnnounce(edict_t *ent)
     if (start_count && start_count != ent->client->resp.osp_r01c &&
         !level.intermission_framenum) {
         if (!(ent->client->resp.osp_r01c & 1)) {
-            Q_strlcpy(buf, "play misc/secret.wav", sizeof(buf));
+            Q_strlcpy(buf, "play misc/secret.wav\n", sizeof(buf));
             gi.WriteByte(svc_stufftext);
             gi.WriteString(buf);
             gi.unicast(ent, false);
         } else if (!(ent->client->resp.osp_r01c & 2)) {
-            Q_strlcpy(buf, "play misc/secret.wav", sizeof(buf));
+            Q_strlcpy(buf, "play misc/secret.wav\n", sizeof(buf));
             gi.WriteByte(svc_stufftext);
             gi.WriteString(buf);
             gi.unicast(ent, false);
         } else if (!(ent->client->resp.osp_r01c & 4)) {
-            Q_strlcpy(buf, "play misc/secret.wav", sizeof(buf));
+            Q_strlcpy(buf, "play misc/secret.wav\n", sizeof(buf));
             gi.WriteByte(svc_stufftext);
             gi.WriteString(buf);
             gi.unicast(ent, false);
@@ -1793,9 +1793,10 @@ void loc_buildboxpoints(vec3_t p[8], vec3_t org, vec3_t mins, vec3_t maxs)
     VectorAdd(org, maxs, p[4]);
     VectorCopy(p[4], p[5]);
     p[5][0] -= maxs[0];
-    VectorCopy(p[0], p[6]);
+    // id had p[0] here, which put these two outside of the box
+    VectorCopy(p[4], p[6]);
     p[6][1] -= maxs[1];
-    VectorCopy(p[0], p[7]);
+    VectorCopy(p[4], p[7]);
     p[7][0] -= maxs[0];
     p[7][1] -= maxs[1];
 }
@@ -2198,7 +2199,7 @@ void OSP_checkSync(void)
                 continue;
 
             gi.WriteByte(svc_stufftext);
-            gi.WriteString("play world/10_0.wav");
+            gi.WriteString("play world/10_0.wav\n");
             gi.unicast(ent, true);
 
             if (ent->client->resp.entered != ENTERED_ENTERED)
@@ -2318,7 +2319,7 @@ void OSP_checkSync(void)
                     gi.WriteString(sndcmd);
                     gi.unicast(ent, true);
                 }
-            } else if (m_mode == 1) {
+            } else if (m_mode == 1 && (int)qualifier_forceskins->value) {
                 Q_strlcpy(clinfo, ent->client->pers.userinfo, sizeof(clinfo));
                 Info_SetValueForKey(clinfo, "skin", qualifier_skinname->string);
                 ClientUserinfoChanged(ent, clinfo);
@@ -2761,11 +2762,11 @@ void OSP_setSingleAccuracy(edict_t *ent)
 // gamei386.so: 000502DC..000508AD
 void OSP_startDemos(void)
 {
-    char        name[2][16];
+    char        name[2][16] = { "", "" };
     char        wbuf[MAX_STRING_CHARS];
     char        clean[MAX_STRING_CHARS];
     char        tstr[128];
-    int         cids[2];
+    int         cids[2] = { -1, -1 };
     int         i;
     int         index;
     // <INVENTED NAME>: separate from `chars` below.

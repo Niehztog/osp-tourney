@@ -207,8 +207,8 @@ void DeathmatchScoreboardMessage(edict_t *ent, edict_t *killer)
                     break;
                 // The bracketed form at this site, unlike the loop head above.
                 if (cl_ent->osp_e39c == 1 &&
-                    (g_edicts[j + 1].osp_e39c == 1 ||
-                     game.clients[j].resp.osp_r20c))
+                    (g_edicts[sorted[j] + 1].osp_e39c == 1 ||
+                     game.clients[sorted[j]].resp.osp_r20c))
                     break;
             }
 

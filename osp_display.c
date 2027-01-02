@@ -745,6 +745,16 @@ void OSP_showScores(int *list, int count, edict_t *ent)
     }
 }
 
+// Back to the scoreboard.  v2.75 pressed the key for that, `invuse`, and that is what uses the
+// selected item when it is not for the scoreboard: whoever looked at somebody who had left
+// used up their Quad.
+static void OSP_leavePlayer(edict_t *ent)
+{
+    ent->client->resp.osp_r24c = 0;
+    ent->client->resp.osp_r2ac = -1;
+    DeathmatchScoreboardMessage(ent, ent->enemy);
+}
+
 // The per-player stats page behind "showinfo <n>": name, an underline as
 // long as the name, frags/efficiency, deaths/frags-per-hour, suicides/rank,
 // one line per weapon the player has fired, and the two damage totals.  Built
@@ -779,7 +789,7 @@ void OSP_showPlayer(edict_t *ent)
 
     if (ent->client->resp.osp_r2ac < 1) {
         gi.cprintf(ent, PRINT_CHAT, "** Sorry, illegal player view!\n");
-        Cmd_InvUse_f(ent);
+        OSP_leavePlayer(ent);
         return;
     }
 
@@ -787,7 +797,7 @@ void OSP_showPlayer(edict_t *ent)
 
     if (!pl->inuse || !pl->client) {
         gi.cprintf(ent, PRINT_CHAT, "** Sorry, player has disconnected!\n");
-        Cmd_InvUse_f(ent);
+        OSP_leavePlayer(ent);
         return;
     }
 
@@ -852,7 +862,7 @@ void OSP_showPlayer(edict_t *ent)
     cidx = pl->client->resp.clientid;
     if (cidx < 0 || cidx >= q_countof(p_acc)) {
         gi.cprintf(ent, PRINT_CHAT, "** Sorry, no stats for that player!\n");
-        Cmd_InvUse_f(ent);
+        OSP_leavePlayer(ent);
         return;
     }
 

@@ -161,7 +161,8 @@ void OSP_updateHighScores(void)
                 allowed = 0;
         }
 
-        if (allowed) {
+        // an empty line has a score of 0, and whoever had none was the first to get it
+        if (allowed && value > 0) {
             for (rowi = 0; rowi < 10; rowi++) {
                 if (value >= Q_atoi(p_table[rowi].score) ||
                     !strcmp(p_table[rowi].name, "<empty>")) {
@@ -418,6 +419,10 @@ void OSP_highscoreDate(char *out)
 
     time(&tval);
     tm = localtime(&tval);
+    if (!tm) {
+        Q_strlcpy(out, "---", OSP_HS_FIELD);
+        return;
+    }
     monidx = tm->tm_mon;
 
     if (monidx == 0)

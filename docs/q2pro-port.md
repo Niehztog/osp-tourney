@@ -726,6 +726,22 @@ here, and so is everything the audit it asked for turned up afterwards.
 * `observe`, `chasecam` and `autocam` with a menu open left the menu in memory until the
   end of the level, and whoever used them while watching got the time that they had watched
   added to the time that they had played.
+* Whoever looked at a player's page on the scoreboard, or opened it, when that player had
+  left used their selected item for it: `OSP_showPlayer` went back to the list by way of
+  `invuse`. A Quad was gone that way.
+* While somebody waited for a free place to spawn, every move of theirs took one of the
+  eight bodies on the level away, and so did whoever joined the game (`respawn`).
+* As long as nobody else was there, nobody was ever spawned at the last two places of a
+  level. Two are left out for being the closest to somebody, and they were also taken off
+  the number if none is.
+* Bots had the skin of a qualifier without `qualifier_forceskins`. The board before a match
+  put its rows in order by the wrong players. A newcomer was not taken for the third in 1v1
+  unless the first team had somebody. The leader of free play could be told to be ahead of
+  a score that was not anybody's. Somebody without a frag got into an empty table of high
+  scores. A sound that the server had played could swallow the command after it, for want
+  of an end of the line. A team mate could be "seen" from two points outside of their box.
+* With more `maxentities` than the engine has, and many clients, the number of entities
+  was limited before the number of clients was known.
 * Whoever won a duel could be announced, and written down, under the other one's name. A
   slot of 1v1 is called what its duellist is called, but v2.75 left it its old name if the
   other slot had theirs, be it from the duel before: it was enough for the same two to come
