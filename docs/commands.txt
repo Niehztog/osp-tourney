@@ -9,7 +9,8 @@
 Server commands:
 ----------------
 	sv allready - Forces all clients to "ready" status.
-	sv allnotready - Forces all clients to "not ready" status.
+	sv allnotready - Forces all clients to "not ready" status.  During a match
+			 this ends it, like "sv stopmatch".
 	sv mpause - A toggle that pauses/unpauses a match.
 	sv playerlist - Reloads the current specified playername list.
 		--> If a filename is specified with this command, the
@@ -215,7 +216,8 @@ REFEREE-CLIENT COMMANDS:
 	r_fraglimit - Sets server's fraglimit.
 	r_stopmatch - Stops a match that is currently in progress.
 	r_allready - Sets all clients to ready status, if in a synced match.
-	r_allnotready - Sets all clients to notready status.
+	r_allnotready - Sets all clients to notready status.  During a match this
+			ends it, like r_stopmatch.
 	lockteam/teamlock/lock <teamname> - "Locks" <teamname>'s current player
 				 count.  No other players will be allowed to join the
 				 team unless they are "invite"d.

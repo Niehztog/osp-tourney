@@ -47,19 +47,40 @@ bool OnSameTeam(edict_t *ent1, edict_t *ent2)
     return false;
 }
 
+// The next item that somebody has and can use, or the one before it with step -1.  Nothing
+// may be selected, which is -1: going back from there, v2.75 looked in front of the table.
+static void SelectItem(gclient_t *cl, int itflags, int step)
+{
+    int         i, index;
+
+    index = cl->pers.selected_item;
+    if (index < 0 && step < 0)
+        index = 0;
+
+    for (i = 0; i < game.num_items; i++) {
+        index = (index + step + game.num_items) % game.num_items;
+        if (!cl->pers.inventory[index] || !itemlist[index].use ||
+            !(itemlist[index].flags & itflags))
+            continue;
+
+        cl->pers.selected_item = index;
+        return;
+    }
+
+    cl->pers.selected_item = -1;
+}
+
 // gamex86.dll: 10009897..10009A67
 // gamei386.so: 000155EC..00015777
 static void SelectNextItem(edict_t *ent, int itflags)
 {
     gclient_t   *cl;
-    int         i, index;
-    const gitem_t   *it;
 
     cl = ent->client;
 
     if (cl->inmenu || (cl->chase_target && !cl->showscores)) {
-        if (cl->resp.osp_r010 <= level.framenum) {
-            cl->resp.osp_r010 = level.framenum + 2;
+        if (cl->resp.osp_r010 <= osp_frames) {
+            cl->resp.osp_r010 = osp_frames + 2;
             if (cl->inmenu) {
                 PMenu_Next(ent);
                 return;
@@ -76,29 +97,14 @@ static void SelectNextItem(edict_t *ent, int itflags)
             return;
     }
     if (!m_mode && cl->showscores && cl->resp.osp_r24c != 1
-        && cl->resp.osp_r010 <= level.framenum && active_clients) {
-        cl->resp.osp_r010 = level.framenum + 2;
+        && cl->resp.osp_r010 <= osp_frames && active_clients) {
+        cl->resp.osp_r010 = osp_frames + 2;
         cl->resp.osp_r2b0 = (cl->resp.osp_r2b0 + 1) % active_clients;
         DeathmatchScoreboardMessage(ent, ent->enemy);
         gi.unicast(ent, true);
     }
 
-    // scan  for the next valid one
-    for (i = 1; i <= game.num_items; i++) {
-        index = (cl->pers.selected_item + i) % game.num_items;
-        if (!cl->pers.inventory[index])
-            continue;
-        it = &itemlist[index];
-        if (!it->use)
-            continue;
-        if (!(it->flags & itflags))
-            continue;
-
-        cl->pers.selected_item = index;
-        return;
-    }
-
-    cl->pers.selected_item = -1;
+    SelectItem(cl, itflags, 1);
 }
 
 // gamex86.dll: 10009A67..10009C55
@@ -106,14 +112,12 @@ static void SelectNextItem(edict_t *ent, int itflags)
 static void SelectPrevItem(edict_t *ent, int itflags)
 {
     gclient_t   *cl;
-    int         i, index;
-    const gitem_t   *it;
 
     cl = ent->client;
 
-    if (cl->inmenu || cl->chase_target) {
-        if (cl->resp.osp_r010 <= level.framenum) {
-            cl->resp.osp_r010 = level.framenum + 2;
+    if (cl->inmenu || (cl->chase_target && !cl->showscores)) {
+        if (cl->resp.osp_r010 <= osp_frames) {
+            cl->resp.osp_r010 = osp_frames + 2;
             if (cl->inmenu) {
                 PMenu_Prev(ent);
                 return;
@@ -130,8 +134,8 @@ static void SelectPrevItem(edict_t *ent, int itflags)
             return;
     }
     if (!m_mode && cl->showscores && cl->resp.osp_r24c != 1
-        && cl->resp.osp_r010 <= level.framenum && active_clients) {
-        cl->resp.osp_r010 = level.framenum + 2;
+        && cl->resp.osp_r010 <= osp_frames && active_clients) {
+        cl->resp.osp_r010 = osp_frames + 2;
         cl->resp.osp_r2b0 = (cl->resp.osp_r2b0 - 1) % active_clients;
         if (cl->resp.osp_r2b0 < 0)
             cl->resp.osp_r2b0 = active_clients - 1;
@@ -139,22 +143,7 @@ static void SelectPrevItem(edict_t *ent, int itflags)
         gi.unicast(ent, true);
     }
 
-    // scan  for the next valid one
-    for (i = 1; i <= game.num_items; i++) {
-        index = (cl->pers.selected_item + game.num_items - i) % game.num_items;
-        if (!cl->pers.inventory[index])
-            continue;
-        it = &itemlist[index];
-        if (!it->use)
-            continue;
-        if (!(it->flags & itflags))
-            continue;
-
-        cl->pers.selected_item = index;
-        return;
-    }
-
-    cl->pers.selected_item = -1;
+    SelectItem(cl, itflags, -1);
 }
 
 // gamex86.dll: 10009C55..10009C8C
@@ -165,10 +154,12 @@ void ValidateSelectedItem(edict_t *ent)
 
     cl = ent->client;
 
-    if (cl->pers.inventory[cl->pers.selected_item])
+    // -1 is nothing, and v2.75 took that for an item that they have
+    if (cl->pers.selected_item >= 0 && cl->pers.inventory[cl->pers.selected_item])
         return;     // valid
 
-    SelectNextItem(ent, -1);
+    // the item, and not the next line of a menu that is open
+    SelectItem(cl, -1, 1);
 }
 
 //=================================================================================
@@ -260,7 +251,8 @@ static void Cmd_Give_f(edict_t *ent)
         it_ent = G_Spawn();
         it_ent->classname = it->classname;
         SpawnItem(it_ent, it);
-        Touch_Item(it_ent, ent, NULL, NULL);
+        if (it_ent->inuse && it_ent->item)      // it may not be allowed here
+            Touch_Item(it_ent, ent, NULL, NULL);
         if (it_ent->inuse)
             G_FreeEdict(it_ent);
 
@@ -306,7 +298,8 @@ static void Cmd_Give_f(edict_t *ent)
         it_ent = G_Spawn();
         it_ent->classname = it->classname;
         SpawnItem(it_ent, it);
-        Touch_Item(it_ent, ent, NULL, NULL);
+        if (it_ent->inuse && it_ent->item)      // it may not be allowed here
+            Touch_Item(it_ent, ent, NULL, NULL);
         if (it_ent->inuse)
             G_FreeEdict(it_ent);
     }
@@ -484,8 +477,8 @@ Cmd_Inven_f
 // gamei386.so: 00016204..0001625F
 static void Cmd_Inven_f(edict_t *ent)
 {
-    if (ent->client->resp.osp_r010 <= level.framenum) {
-        ent->client->resp.osp_r010 = level.framenum + 2;
+    if (ent->client->resp.osp_r010 <= osp_frames) {
+        ent->client->resp.osp_r010 = osp_frames + 2;
         ent->client->resp.osp_r02c = 1;
 
         if (m_mode > 1)
@@ -511,8 +504,8 @@ void Cmd_InvUse_f(edict_t *ent)
     cl = ent->client;
 
     if (cl->inmenu) {
-        if (cl->resp.osp_r010 <= level.framenum) {
-            cl->resp.osp_r010 = level.framenum + 2;
+        if (cl->resp.osp_r010 <= osp_frames) {
+            cl->resp.osp_r010 = osp_frames + 2;
             cl->resp.osp_r264 = 0;
             PMenu_Select(ent);
             return;
@@ -526,8 +519,8 @@ void Cmd_InvUse_f(edict_t *ent)
     }
 
     if (!m_mode && cl->showscores && cl->resp.osp_r24c != 1
-        && cl->resp.osp_r010 <= level.framenum && active_clients) {
-        cl->resp.osp_r010 = level.framenum + 2;
+        && cl->resp.osp_r010 <= osp_frames && active_clients) {
+        cl->resp.osp_r010 = osp_frames + 2;
         if (!cl->resp.osp_r24c)
             cl->resp.osp_r24c = 8;
         else {
@@ -672,8 +665,8 @@ static void Cmd_InvDrop_f(edict_t *ent)
     const gitem_t   *it;
 
     if (ent->client->inmenu) {
-        if (ent->client->resp.osp_r010 <= level.framenum) {
-            ent->client->resp.osp_r010 = level.framenum + 2;
+        if (ent->client->resp.osp_r010 <= osp_frames) {
+            ent->client->resp.osp_r010 = osp_frames + 2;
             ent->client->resp.osp_r264 = 1;
             PMenu_Select(ent);
             return;
@@ -983,6 +976,34 @@ static void Cmd_Say_f(edict_t *ent, bool team, bool arg0)
 }
 
 
+// What somebody does while they play.
+static const char *const play_commands[] = {
+    "use", "drop", "droptech", "droprune", "kill",
+    "invnext", "invprev", "invnextw", "invprevw", "invnextp", "invprevp", "invuse", "invdrop",
+    "weapnext", "weapprev", "weaplast", "hook", "hookon", NULL
+};
+
+// ... and of that, what they use a menu with.
+static const char *const menu_commands[] = { "invnext", "invprev", "invuse", "invdrop", "use", NULL };
+
+// What is up to a referee with match_strictmode: who is ready, and for whoever plays also
+// whether they go on.
+static const char *const ready_commands[] = {
+    "ready", "notready", "unready", "noready", "readyteam", "teamready", "teamallready",
+    "notreadyteam", "unreadyteam", "noreadyteam", "teamnotready", NULL
+};
+static const char *const leave_commands[] = {
+    "chasecam", "chase", "observer", "observe", "autocam", "menu", "ctfmenu", "inven", NULL
+};
+
+static bool OSP_isOneOf(const char *cmd, const char *const *list)
+{
+    for (; *list; list++)
+        if (!Q_stricmp(cmd, *list))
+            return true;
+    return false;
+}
+
 /*
 =================
 ClientCommand
@@ -994,11 +1015,13 @@ void ClientCommand(edict_t *ent)
 {
     char        *cmdstr;
     const gitem_t   *it;
+    bool        plays;
 
     if (!ent->client || OSP_isOut(ent))
         return;
 
     cmdstr = gi.argv(0);
+    plays = OSP_isOneOf(cmdstr, play_commands);
 
     // Too late for the match, and here only to say whether they are a referee.
     if (ent->client->resp.osp_answer_framenum) {
@@ -1082,11 +1105,18 @@ void ClientCommand(edict_t *ent)
         return;
     }
 
-    if ((!match_paused || ent->client->inmenu) && !Q_stricmp(cmdstr, "invnext")) {
+    // In a pause everybody stands still, and only menus can be used.  v2.75 had no other use
+    // for most of these then, and said them: everybody read "use rocket launcher".  The rest
+    // of them worked, and a weapon could be dropped.
+    if (match_paused && plays &&
+        !(ent->client->inmenu && OSP_isOneOf(cmdstr, menu_commands)))
+        return;
+
+    if (!Q_stricmp(cmdstr, "invnext")) {
         SelectNextItem(ent, -1);
         return;
     }
-    if ((!match_paused || ent->client->inmenu) && !Q_stricmp(cmdstr, "invprev")) {
+    if (!Q_stricmp(cmdstr, "invprev")) {
         SelectPrevItem(ent, -1);
         return;
     }
@@ -1097,21 +1127,30 @@ void ClientCommand(edict_t *ent)
     if (level.intermission_framenum)
         return;
 
-    if ((!match_paused || ent->client->inmenu) && !Q_stricmp(cmdstr, "use"))
+    // Whoever plays cannot do any of this themselves with match_strictmode, and there too
+    // v2.75 said what they had typed, or the key that they had pressed.
+    if ((int)match_strictmode->value && !ent->osp_e39c &&
+        (OSP_isOneOf(cmdstr, ready_commands) ||
+         (ent->client->resp.entered == ENTERED_ENTERED && OSP_isOneOf(cmdstr, leave_commands)))) {
+        gi.cprintf(ent, PRINT_HIGH, "Sorry, that is up to the referee here.\n");
+        return;
+    }
+
+    if (!Q_stricmp(cmdstr, "use"))
         Cmd_Use_f(ent);
-    else if (!Q_stricmp(cmdstr, "invnextw") && !match_paused)
+    else if (!Q_stricmp(cmdstr, "invnextw"))
         SelectNextItem(ent, IT_WEAPON);
-    else if (!Q_stricmp(cmdstr, "invprevw") && !match_paused)
+    else if (!Q_stricmp(cmdstr, "invprevw"))
         SelectPrevItem(ent, IT_WEAPON);
     else if (!Q_stricmp(cmdstr, "invdrop"))
         Cmd_InvDrop_f(ent);
-    else if (!Q_stricmp(cmdstr, "weapprev") && !match_paused)
+    else if (!Q_stricmp(cmdstr, "weapprev"))
         Cmd_WeapPrev_f(ent);
-    else if (!Q_stricmp(cmdstr, "weapnext") && !match_paused)
+    else if (!Q_stricmp(cmdstr, "weapnext"))
         Cmd_WeapNext_f(ent);
     else if (!Q_stricmp(cmdstr, "weaplast"))
         Cmd_WeapLast_f(ent);
-    else if (!Q_stricmp(cmdstr, "kill") && !match_paused)
+    else if (!Q_stricmp(cmdstr, "kill"))
         Cmd_Kill_f(ent);
     else if (!Q_stricmp(cmdstr, "putaway"))
         Cmd_PutAway_f(ent);
@@ -1141,28 +1180,20 @@ void ClientCommand(edict_t *ent)
                              !Q_stricmp(cmdstr, "highscore") || !Q_stricmp(cmdstr, "hiscores") ||
                              !Q_stricmp(cmdstr, "hiscore")))
         OSP_highscores_cmd(ent);
-    else if (!(int)match_strictmode->value && !Q_stricmp(cmdstr, "ready"))
+    else if (!Q_stricmp(cmdstr, "ready"))
         OSP_ready_cmd(ent, false);
-    else if (!(int)match_strictmode->value && (!Q_stricmp(cmdstr, "notready") ||
-             !Q_stricmp(cmdstr, "unready") || !Q_stricmp(cmdstr, "noready")))
+    else if (!Q_stricmp(cmdstr, "notready") ||
+             !Q_stricmp(cmdstr, "unready") || !Q_stricmp(cmdstr, "noready"))
         OSP_notready_cmd(ent, false);
-    else if ((!(int)match_strictmode->value ||
-              ent->client->resp.entered != ENTERED_ENTERED) &&
-             (!Q_stricmp(cmdstr, "chasecam") || !Q_stricmp(cmdstr, "chase")))
+    else if (!Q_stricmp(cmdstr, "chasecam") || !Q_stricmp(cmdstr, "chase"))
         OSP_ChaseCam(ent);
-    else if ((!(int)match_strictmode->value ||
-              ent->client->resp.entered != ENTERED_ENTERED) &&
-             (!Q_stricmp(cmdstr, "observer") || !Q_stricmp(cmdstr, "observe")))
+    else if (!Q_stricmp(cmdstr, "observer") || !Q_stricmp(cmdstr, "observe"))
         OSP_startObserve(ent);
-    else if ((!(int)match_strictmode->value ||
-              ent->client->resp.entered != ENTERED_ENTERED) && !Q_stricmp(cmdstr, "autocam"))
+    else if (!Q_stricmp(cmdstr, "autocam"))
         CameraCmd(ent, true);
-    else if ((!(int)match_strictmode->value ||
-              ent->client->resp.entered != ENTERED_ENTERED) &&
-             (!Q_stricmp(cmdstr, "menu") || !Q_stricmp(cmdstr, "ctfmenu")))
+    else if (!Q_stricmp(cmdstr, "menu") || !Q_stricmp(cmdstr, "ctfmenu"))
         Cmd_Inven_f(ent);
-    else if ((!(int)match_strictmode->value ||
-              ent->client->resp.entered != ENTERED_ENTERED) && !Q_stricmp(cmdstr, "inven"))
+    else if (!Q_stricmp(cmdstr, "inven"))
         Cmd_Inven_f(ent);
     else if (!Q_stricmp(cmdstr, "matchinfo"))
         OSP_showinfo_cmd(ent);
@@ -1204,11 +1235,11 @@ void ClientCommand(edict_t *ent)
     else if (m_mode == 2 && (!Q_stricmp(cmdstr, "unlockteam") ||
                              !Q_stricmp(cmdstr, "teamunlock") || !Q_stricmp(cmdstr, "unlock")))
         OSP_unlockteam_cmd(ent);
-    else if (m_mode == 2 && !(int)match_strictmode->value &&
+    else if (m_mode == 2 &&
              (!Q_stricmp(cmdstr, "readyteam") || !Q_stricmp(cmdstr, "teamready") ||
               !Q_stricmp(cmdstr, "teamallready")))
         OSP_readyteam_cmd(ent);
-    else if (m_mode == 2 && !(int)match_strictmode->value &&
+    else if (m_mode == 2 &&
              (!Q_stricmp(cmdstr, "notreadyteam") || !Q_stricmp(cmdstr, "unreadyteam") ||
               !Q_stricmp(cmdstr, "noreadyteam") || !Q_stricmp(cmdstr, "teamnotready")))
         OSP_notreadyteam_cmd(ent);
@@ -1242,8 +1273,13 @@ void ClientCommand(edict_t *ent)
             OSP_rfraglimit_cmd(ent);
         else if (!Q_stricmp(cmdstr, "r_allready") && m_mode > 0)
             OSP_allready_svcmd();
-        else if (!Q_stricmp(cmdstr, "r_allnotready") && m_mode > 0)
-            OSP_allnotready_svcmd(true);
+        else if (!Q_stricmp(cmdstr, "r_allnotready") && m_mode > 0) {
+            // in the middle of a match that ends it, with all that is to be done then
+            if (sync_stat == 4)
+                OSP_rstopmatch_cmd(ent);
+            else
+                OSP_allnotready_svcmd(true);
+        }
         else if ((!Q_stricmp(cmdstr, "r_stopmatch") ||
                   !Q_stricmp(cmdstr, "r_endmatch")) && m_mode > 0)
             OSP_rstopmatch_cmd(ent);

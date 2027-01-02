@@ -1340,7 +1340,7 @@ static void PutClientInServer(edict_t *ent)
     OSP_hookoff_cmd(ent);
     ent->client->inmenu = false;
     ent->client->menu = NULL;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
     OSP_restartStats(ent);
 
     // force the current weapon up
@@ -2343,7 +2343,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
             client->latched_buttons = client->buttons & ~client->oldbuttons;
 
             if ((client->latched_buttons & BUTTON_ATTACK) &&
-                client->resp.osp_r010 <= level.framenum) {
+                client->resp.osp_r010 <= osp_frames) {
                 if (client->menu)
                     Cmd_InvUse_f(ent);
                 else {
@@ -2357,12 +2357,12 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                     } else
                         client->resp.score = -100;
                 }
-                client->resp.osp_r010 = level.framenum + 2;
+                client->resp.osp_r010 = osp_frames + 2;
                 return;
             }
 
             if (ucmd->upmove && !client->inmenu &&
-                client->resp.osp_r010 <= level.framenum) {
+                client->resp.osp_r010 <= osp_frames) {
                 if (!client->menu) {
                     if (client->osp_t038 == 1) {
                         gi.cprintf(ent, PRINT_HIGH,
@@ -2375,7 +2375,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                     }
                 } else
                     Cmd_InvUse_f(ent);
-                client->resp.osp_r010 = level.framenum + 8;
+                client->resp.osp_r010 = osp_frames + 8;
             }
             CameraThink(ent);
             return;
@@ -2411,7 +2411,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
             client->latched_buttons = client->buttons & ~client->oldbuttons;
 
             if ((client->latched_buttons & BUTTON_ATTACK) &&
-                client->resp.osp_r010 <= level.framenum) {
+                client->resp.osp_r010 <= osp_frames) {
                 if (client->menu)
                     Cmd_InvUse_f(ent);
                 else if (client->resp.entered == 4) {
@@ -2419,17 +2419,17 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                     client->resp.entered = 8;
                 } else
                     OSP_removeChaseCam(ent);
-                client->resp.osp_r010 = level.framenum + 2;
+                client->resp.osp_r010 = osp_frames + 2;
                 return;
             }
 
             if (ucmd->upmove && !client->inmenu &&
-                client->resp.osp_r010 <= level.framenum) {
+                client->resp.osp_r010 <= osp_frames) {
                 if (!client->menu)
                     ChaseNext(ent);
                 else
                     Cmd_InvUse_f(ent);
-                client->resp.osp_r010 = level.framenum + 8;
+                client->resp.osp_r010 = osp_frames + 8;
             }
             return;
 
@@ -2650,7 +2650,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
             }
 
             if (client->resp.entered == 2 &&
-                client->resp.osp_r010 <= level.framenum) {
+                client->resp.osp_r010 <= osp_frames) {
                 if (sync_stat != 4 && !client->resp.osp_r02c) {
                     if (client->menu)
                         Cmd_InvUse_f(ent);
@@ -2672,15 +2672,15 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                             CameraCmd(ent, false);
                             gi.cprintf(ent, PRINT_HIGH,
                                        "Changing to AUTOCAM mode.\n");
-                            client->resp.osp_r010 = level.framenum + 8;
+                            client->resp.osp_r010 = osp_frames + 8;
                         } else {
                             gi.cprintf(ent, PRINT_HIGH, "No clients to track.\n");
-                            client->resp.osp_r010 = level.framenum + 8;
+                            client->resp.osp_r010 = osp_frames + 8;
                         }
                         return;
                     }
                 }
-                client->resp.osp_r010 = level.framenum + 2;
+                client->resp.osp_r010 = osp_frames + 2;
             }
         }
 

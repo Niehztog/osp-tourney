@@ -524,6 +524,7 @@ static void G_RunFrame(void)
     int     i;
     edict_t *ent;
 
+    osp_frames++;
     OSP_dropThrownOut();
     OSP_countLoading();
 
@@ -869,6 +870,7 @@ static void G_RunFrame(void)
                 gi.unicast(ent, false);
             }
         }
+        ClientEndServerFrames();
         return;
     }
 

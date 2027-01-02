@@ -652,6 +652,22 @@ here, and so is everything the audit it asked for turned up afterwards.
 * `r_kick 3vil` was for whoever had number 3 if nobody had that name, and a name in quotes
   was never found by `r_kick`, `r_ban`, `invite`, `kickplayer` and the others that take
   everything behind them as the name.
+* In a pause lava and slime went on burning those who stood in them, until they were dead,
+  and the last seconds of a powerup could be heard ten times a second. Everybody really
+  stands still now.
+* Menus could not be used in a pause. What keeps a key from being read twice, and what draws
+  the menu again, went by the level's clock, which stands still then. And if it had stopped
+  at the wrong frame, one in 32, every open menu was sent ten times a second. Both go by
+  `osp_frames`, which doesn't stop.
+* What nobody can do in a pause was said aloud instead: everybody read "use rocket
+  launcher". The same went for the keys that `match_strictmode` has no use for. `drop`,
+  `weaplast` and `droprune` worked in a pause.
+* When a referee stopped a match during a pause, nobody could move in the warmup either. And
+  whoever watched by then went into the next match with their frags of this one.
+  `r_allnotready` in the middle of a match is `r_stopmatch` now: it left the score of the
+  teams. `sv allnotready` in free play led to a warmup without an end.
+* `invprev` with nothing selected looked in front of the inventory, and `invuse` took that
+  for an item that one has. `give` crashed the server if the item is not allowed there.
 * The waiting line of 1v1 had room for 25. Whoever connected when it was full was not in it
   then or later, however short it became.
 * A name in `players.txt` that is reserved for an address was for anybody who claimed to

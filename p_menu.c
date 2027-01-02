@@ -263,14 +263,14 @@ void PMenu_Update(edict_t *ent)
         return;
     }
 
-    if (level.time - ent->client->menutime >= 1.0f) {
+    if (osp_frames - ent->client->menutime >= BASE_FRAMERATE) {
         // been a second or more since last update, update now
         PMenu_Do_Update(ent);
         gi.unicast(ent, true);
-        ent->client->menutime = level.time;
+        ent->client->menutime = osp_frames;
         ent->client->menudirty = false;
     }
-    ent->client->menutime = level.time + 0.2f;
+    ent->client->menutime = osp_frames + BASE_FRAMERATE / 5;
     ent->client->menudirty = true;
 }
 

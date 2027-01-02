@@ -13,6 +13,8 @@ static float    bobmove;
 static int      bobcycle;       // odd cycles are right foot going forward
 static float    bobfracsin;     // sin(bobfrac*M_PI)
 
+static bool     frozen;         // the game is paused
+
 /*
 ===============
 SV_CalcRoll
@@ -393,25 +395,25 @@ static void SV_CalcBlend(edict_t *ent)
     // add for powerups
     if (ent->client->quad_framenum > level.framenum) {
         remaining = ent->client->quad_framenum - level.framenum;
-        if (remaining == 30)    // beginning to fade
+        if (remaining == 30 && !frozen)     // beginning to fade
             gi.sound(ent, CHAN_ITEM, gi.soundindex("items/damage2.wav"), 1, ATTN_NORM, 0);
         if (remaining > 30 || (remaining & 4))
             SV_AddBlend(0, 0, 1, 0.08f, ent->client->ps.blend);
     } else if (ent->client->invincible_framenum > level.framenum) {
         remaining = ent->client->invincible_framenum - level.framenum;
-        if (remaining == 30)    // beginning to fade
+        if (remaining == 30 && !frozen)     // beginning to fade
             gi.sound(ent, CHAN_ITEM, gi.soundindex("items/protect2.wav"), 1, ATTN_NORM, 0);
         if (remaining > 30 || (remaining & 4))
             SV_AddBlend(1, 1, 0, 0.08f, ent->client->ps.blend);
     } else if (ent->client->enviro_framenum > level.framenum) {
         remaining = ent->client->enviro_framenum - level.framenum;
-        if (remaining == 30)    // beginning to fade
+        if (remaining == 30 && !frozen)     // beginning to fade
             gi.sound(ent, CHAN_ITEM, gi.soundindex("items/airout.wav"), 1, ATTN_NORM, 0);
         if (remaining > 30 || (remaining & 4))
             SV_AddBlend(0, 1, 0, 0.08f, ent->client->ps.blend);
     } else if (ent->client->breather_framenum > level.framenum) {
         remaining = ent->client->breather_framenum - level.framenum;
-        if (remaining == 30)    // beginning to fade
+        if (remaining == 30 && !frozen)     // beginning to fade
             gi.sound(ent, CHAN_ITEM, gi.soundindex("items/airout.wav"), 1, ATTN_NORM, 0);
         if (remaining > 30 || (remaining & 4))
             SV_AddBlend(0.4f, 1, 0.4f, 0.04f, ent->client->ps.blend);
@@ -931,7 +933,7 @@ void ClientEndServerFrame(edict_t *ent)
         OSP_clearStats(ent);
 
         // One &&-ed condition -- all four guards fall into the body.
-        if (current_client->showscores && !(level.framenum & 31) && hs_mode &&
+        if (current_client->showscores && !(osp_frames & 31) && hs_mode &&
             !(ent->flags & FL_OSP_NOCMD)) {
             DeathmatchScoreboardMessage(ent, ent->enemy);
             gi.unicast(ent, false);
@@ -941,8 +943,14 @@ void ClientEndServerFrame(edict_t *ent)
 
     AngleVectors(current_client->v_angle, forward, right, up);
 
+    // Time stands still in a pause, and v2.75 went on with all of this in every frame of
+    // it: whoever stood in lava burned to death, whoever was running ran on the spot, and
+    // the last breath of a rebreather could be heard ten times a second.
+    frozen = match_paused > 1;
+
     // burn from lava, etc
-    P_WorldEffects();
+    if (!frozen)
+        P_WorldEffects();
 
     //
     // set model angles from view angles so other things in
@@ -962,7 +970,9 @@ void ClientEndServerFrame(edict_t *ent)
     //
     xyspeed = sqrtf(ent->velocity[0] * ent->velocity[0] + ent->velocity[1] * ent->velocity[1]);
 
-    if (xyspeed < 5 || current_client->grapple ||
+    if (frozen) {
+        bobmove = 0;
+    } else if (xyspeed < 5 || current_client->grapple ||
         current_client->resp.entered != ENTERED_ENTERED) {
         bobmove = 0;
         current_client->bobtime = 0;    // start at beginning of cycle again
@@ -987,7 +997,8 @@ void ClientEndServerFrame(edict_t *ent)
     bobfracsin = fabsf(sinf(bobtime * M_PIf));
 
     // detect hitting the floor
-    P_FallingDamage(ent);
+    if (!frozen)
+        P_FallingDamage(ent);
 
     // apply all the damage taken this frame
     P_DamageFeedback(ent);
@@ -1061,13 +1072,15 @@ void ClientEndServerFrame(edict_t *ent)
         current_client->invincible_framenum = 0;
     }
 
-    G_SetClientEvent(ent);
+    if (!frozen)
+        G_SetClientEvent(ent);
 
     G_SetClientEffects(ent);
 
     G_SetClientSound(ent);
 
-    G_SetClientFrame(ent);
+    if (!frozen)
+        G_SetClientFrame(ent);
 
     VectorCopy(ent->velocity, current_client->oldvelocity);
     VectorCopy(current_client->ps.viewangles, ent->client->oldviewangles);
@@ -1093,16 +1106,18 @@ void ClientEndServerFrame(edict_t *ent)
         // the rows, and only an update*Menu() plus PMenu_Sync() changes what is
         // in that copy, so Team_Menu's live player counts are still whatever
         // they were when the menu was opened or last acted on.
-        if ((current_client->menudirty && current_client->menutime <= level.time)
-            || !(level.framenum & 31)) {
+        // Both go by osp_frames.  With the level's clock, a menu could not be used in a
+        // pause, or was sent ten times a second all through it.
+        if ((current_client->menudirty && current_client->menutime <= osp_frames)
+            || !(osp_frames & 31)) {
             PMenu_Do_Update(ent);
             gi.unicast(ent, true);
-            current_client->menutime = level.time;
+            current_client->menutime = osp_frames;
             current_client->menudirty = false;
         }
     } else if (current_client->showscores &&
-        (!(level.framenum & 31) ||
-         (match_paused && (pause_time - (int)pause_time < FRAMETIME) &&
+        (!(osp_frames & 31) ||
+         (match_paused && pause_time > 0 && (pause_time - (int)pause_time < FRAMETIME) &&
           !((int)pause_time % 3))) &&
         !(ent->flags & FL_OSP_NOCMD)) {
         DeathmatchScoreboardMessage(ent, ent->enemy);

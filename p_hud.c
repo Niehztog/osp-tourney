@@ -370,8 +370,8 @@ Display the current help message
 // gamei386.so: 0003FBA8..0003FD29
 void Cmd_Help_f(edict_t *ent)
 {
-    if (ent->client->resp.osp_r010 <= level.framenum) {
-        ent->client->resp.osp_r010 = level.framenum + 2;
+    if (ent->client->resp.osp_r010 <= osp_frames) {
+        ent->client->resp.osp_r010 = osp_frames + 2;
         Cmd_Score_f(ent);
     } else if (match_paused)
         Cmd_Score_f(ent);

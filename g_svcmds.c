@@ -303,10 +303,19 @@ void    ServerCommand(void)
         SVCmd_ListIP_f();
     else if (Q_stricmp(cmd, "writeip") == 0)
         SVCmd_WriteIP_f();
+    else if (m_mode < 1 && (Q_stricmp(cmd, "allready") == 0 ||
+                            Q_stricmp(cmd, "allnotready") == 0))
+        // v2.75 put the game into a warmup then that nobody could end
+        gi.dprintf("Nobody has to be ready with match_mode 0.\n");
     else if (Q_stricmp(cmd, "allready") == 0)
         OSP_allready_svcmd();
-    else if (Q_stricmp(cmd, "allnotready") == 0)
-        OSP_allnotready_svcmd(true);
+    else if (Q_stricmp(cmd, "allnotready") == 0) {
+        // In the middle of a match that ends it, with all that is to be done then.
+        if (sync_stat == 4)
+            OSP_rstopmatch_cmd(NULL);
+        else
+            OSP_allnotready_svcmd(true);
+    }
     else if (Q_stricmp(cmd, "mpause") == 0)
         OSP_rmpause_cmd();
     else if (Q_stricmp(cmd, "stopmatch") == 0)

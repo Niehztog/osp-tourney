@@ -117,9 +117,9 @@ void OSP_ready_cmd(edict_t *ent, int quiet)
     int     x;
     edict_t *cli;
 
-    if (ent->client->resp.osp_r010 > level.framenum)
+    if (ent->client->resp.osp_r010 > osp_frames)
         return;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
 
     if (sync_stat >= 4) {
         gi.cprintf(ent, PRINT_HIGH, "Match has already started.\n");
@@ -196,9 +196,9 @@ void OSP_notready_cmd(edict_t *ent, int quiet)
     int     j;
     edict_t *cli;
 
-    if (ent->client->resp.osp_r010 > level.framenum)
+    if (ent->client->resp.osp_r010 > osp_frames)
         return;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
 
     if (ent->client->resp.entered != ENTERED_ENTERED)
         return;
@@ -304,10 +304,10 @@ void OSP_highscores_cmd(edict_t *ent)
 // gamei386.so: 000562B0..0005633B
 void OSP_showinfo_cmd(edict_t *ent)
 {
-    if (ent->client->resp.osp_r010 > level.framenum ||
+    if (ent->client->resp.osp_r010 > osp_frames ||
         (ent->flags & FL_OSP_NOCMD))
         return;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
 
     if (m_mode) {
         ent->client->resp.osp_r24c = 4;
@@ -324,10 +324,10 @@ void OSP_accuracy_cmd(edict_t *ent)
 {
     edict_t     *other;
 
-    if (ent->client->resp.osp_r010 > level.framenum ||
+    if (ent->client->resp.osp_r010 > osp_frames ||
         (ent->flags & FL_OSP_NOCMD))
         return;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
 
     if (gi.argc() == 1)
         OSP_accuracyInfo(ent, ent->client->pers.netname,
@@ -396,9 +396,9 @@ void OSP_oldaccuracy_cmd(edict_t *ent)
     int         any;
 
     x = 0;
-    if (ent->client->resp.osp_r010 > level.framenum)
+    if (ent->client->resp.osp_r010 > osp_frames)
         return;
-    ent->client->resp.osp_r010 = level.framenum + 2;
+    ent->client->resp.osp_r010 = osp_frames + 2;
 
     if (gi.argc() == 1) {
         gi.cprintf(ent, PRINT_HIGH, "Players from previous match:\n");
@@ -667,9 +667,9 @@ void OSP_vote_cmd(edict_t *ent, int mode, int nargs, char *what, char *value)
         return;
 
     if (!mode) {
-        if (ent->client->resp.osp_r010 > level.framenum)
+        if (ent->client->resp.osp_r010 > osp_frames)
             return;
-        ent->client->resp.osp_r010 = level.framenum + 2;
+        ent->client->resp.osp_r010 = osp_frames + 2;
 
         nc = gi.argc();
         arg1 = gi.argv(1);
@@ -2377,10 +2377,10 @@ void OSP_rstopmatch_cmd(edict_t *ent)
         return;
     }
 
-    if (m_mode == 1) {
-        OSP_allnotready_svcmd(false);
-        OSP_clearClients();
-    } else {
+    // v2.75 left it on, and then nobody could move in the warmup either.
+    OSP_endPause();
+
+    if (m_mode > 1) {
         for (i = 0; i < 2; i++) {
             teams[i].osp_m0f8 = 0;
             teams[i].osp_m0f4 = 0;
@@ -2629,6 +2629,10 @@ void OSP_allnotready_svcmd(bool announce)
         e->client->resp.osp_r014 = 0;
         e->client->resp.osp_r2c0 = 0;
         e->client->resp.osp_r028 = 0;
+        // and of those who watch just now, what is kept for when they play again:
+        // with v2.75 they went into the next match with the frags of this one
+        e->client->resp.osp_r248 = 0;
+        e->client->resp.osp_r2d4 = 0;
     }
 
     if (m_mode < 2)

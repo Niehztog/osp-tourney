@@ -1364,11 +1364,13 @@ extern  int     vote_frametime;
 extern  int     bots_votedin;
 extern  int     vote_item;
 extern  int     vote_yea;
+extern  int     osp_frames;
 extern  int     vote_nay;
 extern  int     vote_referee;
 #define VOTED_YES   1       // resp.osp_r2d8
 #define VOTED_NO    2
 bool    OSP_hasSay(const edict_t *ent);
+void    OSP_endPause(void);
 void    OSP_countVotedBots(void);
 void    OSP_removeBots(int count, const char *name);
 extern  char    wav_file[125];
@@ -1949,7 +1951,7 @@ struct gclient_s {
     // p_menu.c departure 3: a menu redraw the input earned, flushed at the
     // engine's cadence in ClientEndServerFrame rather than at the rate the
     // player can hold down a cursor key.
-    float       menutime;           // next allowed refresh
+    int         menutime;           // next allowed refresh, in osp_frames
     bool        menudirty;
 
 #define FLOOD_MSGS  10

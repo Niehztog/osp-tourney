@@ -34,6 +34,9 @@ int vote_frametime = 0;
 int vote_item = 0;
 int vote_yea = 0;
 int vote_nay = 0;
+// Frames since the library was loaded.  level.framenum stands still in a pause, and what has
+// to go on then is measured with this: whoever uses a menu, and how often it is drawn.
+int osp_frames = 0;
 int vote_referee = 0;       // VOTED_YES or VOTED_NO if one has decided it
 FILE * server_log = NULL;
 char    wav_file[125] =
@@ -2483,6 +2486,28 @@ int OSP_countReady(void)
     return count;
 }
 
+// A pause is over at once, without the five seconds until the match goes on.
+void OSP_endPause(void)
+{
+    edict_t     *ent;
+    int         i;
+
+    if (!match_paused)
+        return;
+
+    match_paused = 0;
+    who_paused = -1;
+    end_timeout = -1;
+
+    for (i = 1; i <= game.maxclients; i++) {
+        ent = g_edicts + i;
+        if (!ent->inuse || !ent->client || ent->client->resp.entered > 2)
+            continue;       // cameras never predict
+
+        ent->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
+    }
+}
+
 // Recount the clients every frame and decide whether the match can still go
 // on.  A qualifier that drops below two players, or a team/1v1 side that
 // empties out, ends the match here: the logs are closed and restarted, every
@@ -2633,22 +2658,7 @@ void OSP_checkHalt(int team)
             if (m_mode > 1 && !active_clients)
                 OSP_teamReset();
 
-            if (match_paused) {
-                match_paused = 0;
-                who_paused = -1;
-
-                for (t = 1; t <= game.maxclients; t++) {
-                    edict_t *other;
-
-                    other = g_edicts + t;
-
-                    if (!other->inuse || !other->client ||
-                        other->client->resp.entered > 2)
-                        continue;
-
-                    other->client->ps.pmove.pm_flags &= ~PMF_NO_PREDICTION;
-                }
-            }
+            OSP_endPause();
         }
     }
 }
