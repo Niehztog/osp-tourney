@@ -561,10 +561,10 @@ void BotLib_BotUpdateClient(edict_t *bot)
     //rdflags
     buc.rdflags = bot->client->ps.rdflags;
     //
-    memcpy(buc.stats, bot->client->ps.stats, MAX_STATS * sizeof(short));
+    memcpy(buc.stats, bot->client->ps.stats, sizeof(buc.stats));
     //====================================
     //inventory
-    memcpy(buc.inventory, bot->client->pers.inventory, MAX_ITEMS * sizeof(int));
+    memcpy(buc.inventory, bot->client->pers.inventory, sizeof(buc.inventory));
     //update the client
     lib->funcs.BotUpdateClient(DF_ENTCLIENT(bot), &buc);
     //====================================
@@ -651,8 +651,46 @@ void BotLib_BotUpdateEntity(edict_t *ent)
             //send the sound seperately
             BotLib_BotAddSound(ent, CHAN_AUTO, ent->s.sound, 1.0f, ATTN_IDLE, 0);
         } //end if
+        botglobals.knownclients[DF_ENTCLIENT(ent)] = true;
     } //end if
 } //end of the function BotLib_BotUpdateEntity
+//===========================================================================
+// tells the bot libraries of a client who has left the game, or only watches now
+//
+// A library keeps what it was told last of an entity, and a bot fights an enemy for
+// as long as it sees them.  v2.75 said nothing more of whoever was gone, and the bot
+// went on shooting at the place where they had been; one that is not good at fighting
+// stands still for that.  So they are said to be far below the map, and the bot does
+// what it does whenever an enemy gets out of its sight.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     botglobals.knownclients
+//===========================================================================
+void BotLib_BotLoseClient(edict_t *ent)
+{
+    bot_updateentity_t bue;
+    bot_library_t *lib;
+
+    //once is enough
+    if (!botglobals.knownclients[DF_ENTCLIENT(ent)]) return;
+    botglobals.knownclients[DF_ENTCLIENT(ent)] = false;
+
+    memset(&bue, 0, sizeof(bue));
+    VectorCopy(ent->s.origin, bue.origin);
+    bue.origin[2] -= 100000;
+    VectorCopy(bue.origin, bue.old_origin);
+    bue.solid = SOLID_NOT;
+    bue.modelindex = MODELINDEX_PLAYER;
+
+    for (lib = botglobals.firstbotlib; lib; lib = lib->next)
+    {
+        if (lib->funcs.BotLibraryInitialized())
+        {
+            lib->funcs.BotUpdateEntity(DF_ENTNUMBER(ent), &bue);
+        } //end if
+    } //end for
+} //end of the function BotLib_BotLoseClient
 //===========================================================================
 //
 // Parameter:               -
@@ -1430,6 +1468,9 @@ void BotSetup(void)
     //allocate memory for the array with new input flags
     botglobals.botnewinput = (bool *) gi.TagMalloc(game.maxclients * sizeof(bool), TAG_GAME);
     memset(botglobals.botnewinput, 0, game.maxclients * sizeof(bool));
+    //allocate memory for the array with the clients that the libraries know
+    botglobals.knownclients = (bool *) gi.TagMalloc(game.maxclients * sizeof(bool), TAG_GAME);
+    memset(botglobals.knownclients, 0, game.maxclients * sizeof(bool));
     //number of bots currently in the game
     botglobals.numbots = 0;
     //setup the bot library import structure

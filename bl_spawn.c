@@ -42,9 +42,32 @@ typedef struct queuedbot_s
 queuedbot_t *queuedbots;
 
 //===========================================================================
+// searches a client entity that a bot can have from top to bottom
+//
+// Parameter:               -
+// Returns:                 the free client edict, NULL if there is none
+// Changes Globals:     -
+//===========================================================================
+static edict_t *FreeClientEdict(void)
+{
+    int i;
+    edict_t *cl_ent;
+
+    for (i = game.maxclients-1; i >= 0; i--)
+    {
+        cl_ent = g_edicts + 1 + i;
+        if (cl_ent->inuse) continue;
+        //a client that was thrown out may still be there
+        if (game.clients[i].resp.osp_out_frames) continue;
+        //and somebody who is loading has yet to arrive
+        if (OSP_isLoading(cl_ent)) continue;
+        return cl_ent;
+    } //end for
+    return NULL;
+} //end of the function FreeClientEdict
+//===========================================================================
 // spawns a client entity, initializes the edict and sets the pointer
 // to the gclient_t structure
-// searches a free client entity from top to bottom
 //
 // Parameter:               -
 // Returns:                 the spawned free client edict
@@ -54,22 +77,14 @@ queuedbot_t *queuedbots;
 // gamei386.so: 0007ADF8..0007AEBF
 edict_t *G_SpawnClient(void)
 {
-    int i;
     edict_t *cl_ent;
 
-    for (i = game.maxclients-1; i >= 0; i--)
-    {
-        cl_ent = g_edicts + 1 + i;
-        //a client that was thrown out may still be there
-        if (!cl_ent->inuse && !game.clients[i].resp.osp_out_frames)
-        {
-            memset(cl_ent, 0, sizeof(*cl_ent));
-            G_InitEdict(cl_ent);
-            cl_ent->client = &game.clients[cl_ent-g_edicts-1];
-            return cl_ent;
-        } //end if
-    } //end for
-    return NULL;
+    cl_ent = FreeClientEdict();
+    if (!cl_ent) return NULL;
+    memset(cl_ent, 0, sizeof(*cl_ent));
+    G_InitEdict(cl_ent);
+    cl_ent->client = &game.clients[cl_ent-g_edicts-1];
+    return cl_ent;
 } //end of the function G_SpawnClient
 //===========================================================================
 //
@@ -155,8 +170,8 @@ void BotDestroy(edict_t *bot)
     bot->client = &game.clients[bot-g_edicts-1];
     //clear the gclient_t structure
     memset(bot->client, 0, sizeof(gclient_t));
-    //there is a bot less
-    botglobals.numbots--;
+    //NOTE: ClientDisconnect has counted the bots that are left.  This took one more off,
+    //          and with only one left the game knew of none and let it stand still
     //free the library used by the bot
     BotFreeLibrary(bs->library);
     //remove library pointer
@@ -256,8 +271,9 @@ edict_t *BotCreate(char *userinfo, bot_library_t *lib)
 bool BotMoveToFreeClientEdict(edict_t *bot)
 {
     edict_t *newcl;
-    bot_state_t *bs, *newbs;
-    int playernum;
+    gclient_t *client;
+    char *skin;
+    int i, oldnum, newnum;
 
     if (!bot->inuse) return true;
     if (!(bot->flags & FL_BOT)) return true;
@@ -265,35 +281,60 @@ bool BotMoveToFreeClientEdict(edict_t *bot)
     newcl = G_SpawnClient();
     //if there isn't a free client edict available
     if (!newcl) return false;
-    //copy the bot to the new client edict
+    oldnum = DF_ENTCLIENT(bot);
+    newnum = DF_ENTCLIENT(newcl);
+    //shutdown the bot client in the library
+    //NOTE: after BotMoveClient the original library still takes the bot for the
+    //          old client, so it's set up again below or it would never move again
+    BotLib_BotShutdownClient(bot);
+    //the server's links to the bot can't be copied
+    gi.unlinkentity(bot);
+    //copy the contents of the gclient_t structure
+    client = newcl->client;
+    memcpy(client, bot->client, sizeof(gclient_t));
+    //copy the bot to the new client edict, but not the pointer to the old gclient_t
     memcpy(newcl, bot, sizeof(edict_t));
-    //copy the contents of the g_client_t structure
-    memcpy(newcl->client, bot->client, sizeof(gclient_t));
-    //copy bot state
-    bs = &botglobals.botstates[bot-g_edicts-1];
-    newbs = &botglobals.botstates[newcl-g_edicts-1];
-    memcpy(newbs, bs, sizeof(bot_state_t));
-    //old bot state isn't used anymore
-    bs->active = false;
-    //the new state is
-    newbs->active = true;
-    //change the user info
-    ClientUserinfoChanged(newcl, bot->client->pers.userinfo);
-    //Initialize client edict previously used by the bot
-    //clear the gclient_t structure the bot was using
+    newcl->client = client;
+    newcl->s.number = DF_ENTNUMBER(newcl);
+    //the low byte says whose skin a player model has
+    if (newcl->s.modelindex == MODELINDEX_PLAYER)
+        newcl->s.skinnum = (newcl->s.skinnum & ~0xff) | newnum;
+    gi.linkentity(newcl);
+    //whatever belongs to the bot, follows it or waits with it goes on doing so
+    for (i = game.maxclients + 1; i < globals.num_edicts; i++)
+    {
+        if (g_edicts[i].owner == bot) g_edicts[i].owner = newcl;
+    } //end for
+    for (i = 0; i < game.maxclients; i++)
+    {
+        if (game.clients[i].chase_target == bot) game.clients[i].chase_target = newcl;
+        if (game.clients[i].osp_t03c == bot) game.clients[i].osp_t03c = newcl;
+    } //end for
+    for (i = 0; i < p_order[25]; i++)
+    {
+        if (p_order[i] == oldnum) p_order[i] = newnum;
+    } //end for
+    EntityListMove(bot, newcl);
+    //move the bot state
+    botglobals.botstates[newnum] = botglobals.botstates[oldnum];
+    memset(&botglobals.botstates[oldnum], 0, sizeof(bot_state_t));
+    //clear the edict and the gclient_t structure the bot was using
     memset(bot->client, 0, sizeof(gclient_t));
-    //clear the edict the bot was using
     memset(bot, 0, sizeof(edict_t));
-    //initialize edict
-    G_InitEdict(bot);
-    //set pointer to g_client structure
-    bot->client = &game.clients[bot-g_edicts-1];
-    //remove client userinfo
-    playernum = bot-g_edicts-1;
-    gi.configstring(game.csr.playerskins+playernum, "");
-    //move the bot client in the library
-    BotLib_BotMoveClient(bot, newcl);
-    //the bot has been succesfully moved
+    //pointer to gclient_t structure
+    bot->client = &game.clients[oldnum];
+    //free up the client edict
+    G_FreeClientEdict(bot);
+    //the name and skin move as well
+    //NOTE: the skin in force isn't known if the bot spawned for the first time while
+    //          client_infochange still kept it from changing anything
+    skin = client->resp.osp_r0f4;
+    if (!skin[0]) skin = Info_ValueForKey(client->pers.userinfo, "skin");
+    gi.configstring(game.csr.playerskins + oldnum, "");
+    gi.configstring(game.csr.playerskins + newnum, va("%s\\%s", client->pers.netname, skin));
+    //setup the bot client in the library
+    if (!BotLib_BotSetupClient(newcl, client->pers.userinfo)) BotDestroy(newcl);
+    //there is room for somebody else
     return true;
 } //end of the function BotMoveToFreeClientEdict
 //===========================================================================
@@ -305,7 +346,8 @@ bool BotMoveToFreeClientEdict(edict_t *bot)
 //
 // Parameter:               -
 // Returns:                 -
-// Changes Globals:     -
+// Changes Globals:     botglobals.botstates
+//                              botglobals.numbots
 //===========================================================================
 // gamex86.dll: 10006654..100066F4
 // gamei386.so: 0007B46C..0007B502
@@ -324,10 +366,14 @@ void BotSpawn(void)
             botglobals.botstates[i].started = false;
             //entity is used
             cl_ent->inuse = true;
-            //set the bot flag
-            cl_ent->flags |= FL_BOT;
+            //set the bot flags
+            //NOTE: the edict is new on every level, and FL_BOTCLIENT is what the bots are
+            //          counted by
+            cl_ent->flags |= FL_BOT | FL_BOTCLIENT;
             //set user info because Quake2 likes to remove it for fake clients
             ClientUserinfoChanged(cl_ent, cl_ent->client->pers.userinfo);
+            //the bots stand still if the game doesn't know of any
+            botglobals.numbots++;
         } //end if
     } //end for
 } //end of the function BotSpawn
@@ -751,6 +797,7 @@ void CheckMinimumPlayers(void)
     // `||`; the removebot arm's own test is a wrap, not a guard-return.
     if ((int)bots_autoload->value == 4 && numbots < (int)minplayers->value)
     {
+        if (!FreeClientEdict()) return; //it comes when there is room
         if (!AddRandomBot(NULL))
         {
             sprintf(buf, "%d", numbots);
@@ -765,6 +812,7 @@ void CheckMinimumPlayers(void)
     if (numplayers < minplayers->value)
 #endif //TOURNEY
     {
+        if (!FreeClientEdict()) return;
         if (!AddRandomBot(NULL))
         {
             sprintf(buf, "%d", numbots);

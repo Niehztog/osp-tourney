@@ -880,6 +880,17 @@ void EntityListAdd(edict_t *ent)
     ulCount++;
 }
 
+// Somebody who may be in the list goes on in another place.
+void EntityListMove(edict_t *from, edict_t *to)
+{
+    entity_list_t   *entry;
+
+    for (entry = pEntityListHead; entry; entry = entry->next) {
+        if (entry->ent == from)
+            entry->ent = to;
+    }
+}
+
 // gamex86.dll: 10009271..1000927B
 // gamei386.so: 000382E4..00038301
 unsigned long EntityListNumber(void)

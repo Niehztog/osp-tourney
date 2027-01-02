@@ -47,6 +47,7 @@ typedef struct bot_globals_s
     bot_state_t *botstates;         //bot states
     bot_input_t *botinputs;         //bot inputs
     bool *botnewinput;          //array with flags, true if input is new
+    bool *knownclients;         //array with flags, true if the libraries know the client
     bot_import_t gamebotimport; //bot library import functions
     bot_library_t *firstbotlib; //first bot libary
     int nocldouble;                 //no double client movement frames
@@ -91,6 +92,7 @@ void BotLib_BotLibVarSet(char *var_name, char *value);
 void BotLib_BotStartFrame(float time);
 void BotLib_BotUpdateClient(edict_t *bot);
 void BotLib_BotUpdateEntity(edict_t *ent);
+void BotLib_BotLoseClient(edict_t *ent);
 void BotLib_BotAddSound(edict_t *ent, int channel, int soundindex, float volume, float attenuation, float timeofs);
 void BotLib_BotAddPointLight(vec3_t origin, int ent, float radius, float r, float g, float b, float time, float decay);
 void BotLib_BotAI(edict_t *bot, float thinktime);

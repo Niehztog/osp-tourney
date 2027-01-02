@@ -88,6 +88,10 @@ otherwise addressed on this branch:
   could still use every command and get back into the game on servers that do not
   drop it themselves, like Yamagi Quake II. The game ignores it now, and has the
   server drop it after five seconds.
+- Whoever connected and was given the place of a bot crashed the server. The bot moves
+  to another place with everything it has now.
+- Whoever lost their place to a bot while they were loading spoke and moved as that
+  bot. Bots leave those places alone now.
 - The concealed userinfo-prefix "bot" auto-ban is removed; `bot_watch` gates on
   the real bot flags instead.
 - The deliberately-malformed disconnect payload is now a clean `svc_disconnect`.

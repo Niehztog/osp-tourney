@@ -801,6 +801,9 @@ void SpawnEntities(const char *mapname, const char *entities, const char *spawnp
     BotSpawn();
     // the bot library's ABI takes a char *; it does not write through it
     BotLib_BotLoadMap((char *)mapname);
+    // The library still has the last level's clock, and a bot that is set up before the
+    // first frame stands around until this level is as old as that one was.
+    BotLib_BotStartFrame(level.time);
     OSP_Stats_GameInit();
     sl_GameStart(&gi, level);
     if (m_mode < 1)

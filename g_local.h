@@ -1287,6 +1287,7 @@ int     OSP_votePercent(edict_t *ent, int what);
 // The join/leave helpers osp_observe.c and p_camera.c share.
 void     EntityListAdd(edict_t *ent);
 void     EntityListRemove(edict_t *ent);
+void     EntityListMove(edict_t *from, edict_t *to);
 bool OSP_1v1AllowJoin(edict_t *ent);
 void     OSP_1v1Remove(edict_t *ent, int mode);
 bool OSP_addTeamMember(edict_t *ent, int team);
@@ -1610,6 +1611,8 @@ void     OSP_quad_vote(void);
 void     OSP_throwOut(edict_t *ent);
 bool     OSP_isOut(edict_t *ent);
 void     OSP_dropThrownOut(void);
+bool     OSP_isLoading(edict_t *ent);
+void     OSP_countLoading(void);
 void     OSP_turnAway(edict_t *ent);
 void     OSP_kick_vote(void);
 void     OSP_specbot_vote(void);
@@ -1854,6 +1857,7 @@ typedef struct {
                                     // they are a referee
     int       osp_out_frames;       // until a bot may have the place of a client that
                                     // was thrown out
+    int       osp_load_frames;      // how long they have been loading, see OSP_isLoading
 } client_respawn_t;
 
 // this structure is cleared on each PutClientInServer(),

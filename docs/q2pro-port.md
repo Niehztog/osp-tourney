@@ -404,6 +404,48 @@ here, and so is everything the audit it asked for turned up afterwards.
   whoever was behind them had to wait for a duel until their time to join was up.
   A player who drops out of a running match and comes back with `ref_status 1`
   still plays on, and counts as one who typed `referee <password>`.
+* A server knows nothing of bots, and may give somebody who connects the place of
+  one. `BotMoveToFreeClientEdict` moves the bot to another place then. It copied the
+  `edict_t` together with the pointer to the old `gclient_t` and the server's links,
+  and cleared both, which crashed the server. The bot moves with everything it has
+  now: its skin, its rockets, its place in the 1v1 queue, and whoever follows it. The
+  library is told that one bot leaves and another one comes, because in the original
+  library a bot stands still after `BotMoveClient`.
+* A bot could be given the place of somebody who was still loading: `G_SpawnClient`
+  took every place for free whose player was not in the game yet. With
+  `bots_autoload` the bots come a few seconds into every level, so whoever loaded
+  slowly could lose their place on a server that was nearly full. They then spoke and
+  moved as that bot. A place that somebody is on their way to is theirs now
+  (`OSP_isLoading`), and a bot comes when there is another one. Two things follow:
+  * If the only other place belongs to somebody who is loading, a bot cannot make
+    room, and whoever connects is refused as on any full server.
+  * Yamagi Quake II does not tell the game when somebody gives up while they are
+    loading, so there a place is kept from bots for ten minutes at most
+    (`OSP_countLoading`).
+* Bots stood still once another one had been taken out. They only get to think while
+  `botglobals.numbots` says that there are any. `ClientDisconnect` counts those that are
+  left, and `BotDestroy` took one more off: the last bot stood around until somebody
+  disconnected, and one that was added after the last had gone never started.
+* After `gamemap`, which takes the bots along, all of them stood still. `BotSpawn` did
+  not count them, and it left out `FL_BOTCLIENT`, so they counted as people from then
+  on: a vote needed their say, and a level with nobody but bots on it did not end after
+  an hour. If the game was paused meanwhile, a bot that had to make room for somebody
+  before the new level went on stood still for as long as the last level had lasted: the
+  library still had that one's clock. `SpawnEntities` gives it the new one.
+* A bot went on fighting somebody who had left, who had gone to watch with `observe` or
+  `chasecam`, or who was a bot that had been taken out. The library keeps what it was
+  told last of an entity, and `G_RunFrame` tells it nothing more of any of them. The bot
+  shot at the place where its enemy had been, and one that is not good at fighting
+  stands still for that. `BotLib_BotLoseClient` tells the library, once, that they are
+  far away. The bot looks for them for a while then, as it does with anybody who gets
+  out of its sight.
+* Bots fought with nothing but the blaster on Q2PRO, and saw walls where there were none.
+  The library is as it was built in 1999, and two of the structures that go to it had got
+  another layout here. In `bsp_trace_t` two fields were a `bool` of one byte, where the
+  library has an int, so it read every trace wrongly, on both interfaces. And on the new
+  one a player has 64 stats, not 32, so it looked for every item 16 places further on in
+  the inventory. `botlib.h` spells both out as the library has them now, and the build
+  stops if a size is not the library's.
 * Somebody who declined the invitation to a locked team could still get onto it, in the
   same ways as somebody whom `kickplayer` had taken off. To `OSP_readdTeamMember` the
   team that invites is the one they have been on, and it stayed that after they had said

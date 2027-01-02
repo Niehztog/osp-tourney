@@ -7,6 +7,8 @@
 // Tab Size:     3
 //===========================================================================
 
+#include <stddef.h>
+
 //debug line colors
 #define LINECOLOR_NONE          -1
 #define LINECOLOR_RED           0xf2f2f0f0L
@@ -81,6 +83,12 @@
 #define BLERR_CANNOTLOADWEAPONCONFIG    31  //BotSetupLibrary: cannot load weapon config
 #define BLERR_INVALIDSOUNDINDEX         32  //BotAddSound: invalid sound index value
 
+//The structures below go to the library and come from it, and it has them as they were in
+//1999.  So they are spelled with what the types had then: a qboolean, which is an int, and 32
+//stats.  Q2PRO's own are a bool and, on its new interface, 64.  With these the library took
+//the fraction of a trace for startsolid, and looked for every item 16 places further on.
+#define BOTLIB_STATS                32
+
 //bsp_trace_t hit surface
 typedef struct bsp_surface_s
 {
@@ -93,8 +101,8 @@ typedef struct bsp_surface_s
 //a trace is returned when a box is swept through the world
 typedef struct bsp_trace_s
 {
-    bool        allsolid;   // if true, plane is not valid
-    bool        startsolid; // if true, the initial point was in a solid area
+    qboolean    allsolid;   // if true, plane is not valid
+    qboolean    startsolid; // if true, the initial point was in a solid area
     float           fraction;   // time completed, 1.0 = didn't hit anything
     vec3_t      endpos;     // final position
     cplane_t        plane;      // surface normal at impact
@@ -154,7 +162,7 @@ typedef struct bot_updateclient_s
     float       blend[4];       // rgba full screen effect
     float       fov;                // horizontal field of view
     int     rdflags;            // refdef flags
-    short       stats[MAX_STATS];
+    short       stats[BOTLIB_STATS];
     //====================================
     int     inventory[MAX_ITEMS];
     //
@@ -254,6 +262,17 @@ typedef struct bot_import_s
 
 //linking of bot library
 bot_export_t *GetBotAPI(bot_import_t *import);
+
+//none of these has a pointer in it, so that the sizes are the same everywhere
+_Static_assert(sizeof(bsp_trace_t) == 84, "the bot library has a bsp_trace_t of 84 bytes");
+_Static_assert(offsetof(bsp_trace_t, fraction) == 8, "the bot library has the fraction at 8");
+_Static_assert(offsetof(bsp_trace_t, plane) == 24, "the bot library has the plane at 24");
+_Static_assert(sizeof(bot_updateclient_t) == 1228, "the bot library has a bot_updateclient_t of 1228 bytes");
+_Static_assert(offsetof(bot_updateclient_t, inventory) == 204, "the bot library has the inventory at 204");
+_Static_assert(sizeof(bot_updateentity_t) == 104, "the bot library has a bot_updateentity_t of 104 bytes");
+_Static_assert(sizeof(bot_input_t) == 36, "the bot library has a bot_input_t of 36 bytes");
+_Static_assert(sizeof(bot_settings_t) == 432, "the bot library has a bot_settings_t of 432 bytes");
+_Static_assert(sizeof(bot_clientsettings_t) == 144, "the bot library has a bot_clientsettings_t of 144 bytes");
 
 
 /* Library variables:

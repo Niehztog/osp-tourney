@@ -519,6 +519,7 @@ static void G_RunFrame(void)
     edict_t *ent;
 
     OSP_dropThrownOut();
+    OSP_countLoading();
 
     if (match_paused < 2) {
         level.framenum++;
@@ -736,10 +737,10 @@ static void G_RunFrame(void)
         if (botglobals.numbots) {
             ent = g_edicts;
             for (i = 0; i < globals.num_edicts && ent; i++, ent++) {
-                if (!ent->inuse)
-                    continue;
-                if (!(ent->svflags & SVF_NOCLIENT))
+                if (ent->inuse && !(ent->svflags & SVF_NOCLIENT))
                     BotLib_BotUpdateEntity(ent);
+                else if (i > 0 && i <= game.maxclients)
+                    BotLib_BotLoseClient(ent);
             }
 
             for (i = 0; i < game.maxclients; i++) {

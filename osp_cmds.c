@@ -1209,6 +1209,34 @@ void OSP_dropThrownOut(void)
     }
 }
 
+// Whether somebody has connected and is still loading the level.  They are not in the
+// game before ClientBegin, so nothing else says that their place is taken.
+bool OSP_isLoading(edict_t *ent)
+{
+    return !ent->inuse && ent->client->pers.connected &&
+           ent->client->resp.osp_load_frames < 10 * 60 * BASE_FRAMERATE;
+}
+
+// Not every server says when somebody gives up while they are loading.  Where it does
+// not, they count as gone after ten minutes.  Counted like the frames above.
+void OSP_countLoading(void)
+{
+    int     i;
+    edict_t *ent;
+
+    if (sv_features && (int)sv_features->value & GMF_WANT_ALL_DISCONNECTS)
+        return;
+
+    for (i = 1; i <= game.maxclients; i++) {
+        ent = g_edicts + i;
+
+        if (ent->inuse || !ent->client->pers.connected)
+            ent->client->resp.osp_load_frames = 0;
+        else
+            ent->client->resp.osp_load_frames++;
+    }
+}
+
 // Sends away somebody who came after the match had begun, which match_latejoin 0
 // does not allow, unless that match is over by now or they are a referee.
 void OSP_turnAway(edict_t *ent)
