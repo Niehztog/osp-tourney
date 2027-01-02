@@ -80,6 +80,8 @@ void ResetGrapple(edict_t *self)
 void GrappleTouch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *surf)
 {
     float volume = 1.0f;
+    // there is none if it is fired at somebody from close by
+    const vec_t *normal = plane ? plane->normal : vec3_origin;
 
     if (other == self->owner)
         return;
@@ -98,10 +100,10 @@ void GrappleTouch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *su
     PlayerNoise(self->owner, self->s.origin, PNOISE_IMPACT);
 
     if (other->takedamage) {
-        G_Spawn_Sparks(TE_BLOOD, self->s.origin, plane->normal, self->s.origin);
+        G_Spawn_Sparks(TE_BLOOD, self->s.origin, normal, self->s.origin);
 
         if (self->dmg) {
-            T_Damage(other, self, self->owner, self->velocity, self->s.origin, plane->normal, self->dmg, 1, 0, MOD_GRAPPLE);
+            T_Damage(other, self, self->owner, self->velocity, self->s.origin, normal, self->dmg, 1, 0, MOD_GRAPPLE);
             self->health = self->dmg;
             self->count = level.framenum + (int)(10.0f * hook_holdplayertime->value);
         } else {
@@ -125,10 +127,7 @@ void GrappleTouch(edict_t *self, edict_t *other, cplane_t *plane, csurface_t *su
     gi.WriteByte(svc_temp_entity);
     gi.WriteByte(TE_SPARKS);
     gi.WritePosition(self->s.origin);
-    if (!plane)
-        gi.WriteDir(vec3_origin);
-    else
-        gi.WriteDir(plane->normal);
+    gi.WriteDir(normal);
     gi.multicast(self->s.origin, MULTICAST_PVS);
 }
 
@@ -315,7 +314,7 @@ void OSP_hookAliases(edict_t *ent)
 
 // gamex86.dll: 1002D7C0..1002D810
 // gamei386.so: 0005CB2C..0005CB88
-void G_Spawn_Sparks(int type, vec3_t pos, vec3_t dir, vec3_t org)
+void G_Spawn_Sparks(int type, const vec3_t pos, const vec3_t dir, const vec3_t org)
 {
     gi.WriteByte(svc_temp_entity);
     gi.WriteByte(type);

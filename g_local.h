@@ -530,7 +530,7 @@ void     FireGrapple(edict_t *self, vec3_t start, vec3_t dir, int damage, int sp
 void     GrappleFire(edict_t *ent, const vec3_t g_offset, int damage, int effect);
 void     Grapple_Fire(edict_t *ent);
 void     OSP_hookAliases(edict_t *ent);
-void     G_Spawn_Sparks(int type, vec3_t pos, vec3_t dir, vec3_t org);
+void     G_Spawn_Sparks(int type, const vec3_t pos, const vec3_t dir, const vec3_t org);
 void     P_ProjectSource(gclient_t *client, vec3_t point, vec3_t distance, vec3_t forward, vec3_t right, vec3_t result);
 
 // id CTF's grapple tuning, from its g_ctf.h.

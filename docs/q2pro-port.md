@@ -698,6 +698,23 @@ here, and so is everything the audit it asked for turned up afterwards.
   and one that belongs to no word disappeared.
 * `invprev` with nothing selected looked in front of the inventory, and `invuse` took that
   for an item that one has. `give` crashed the server if the item is not allowed there.
+* A Quad that somebody had dropped was good for ten times what was left of it: 235 seconds
+  instead of 23. Its time was still divided by the length of a frame when it was in frames
+  already.
+* When all items of a team had been forbidden while one of them was away, `DoRespawn` went
+  past the end of the team and the server crashed. When the item of a team that could be
+  seen was voted away, nothing came in its place any more. And if the first two of a team
+  were not allowed on a level, the third never came.
+* `dmflags` against armor, health and the BFG left those alone that are in a team, like the
+  body armor on q2dm8 and the BFG on q2dm2.
+* On a server that stays on its level (`dmflags 32`), a new round made everything think at
+  once, not only the items: a grenade in the air went off, a lift stopped short, and every
+  door that opens by itself got another trigger. `EndDMLevel` left an entity behind, too. So
+  each round added some, three on q2dm6, until there was no room for more and the server
+  ended.
+* When runes were voted for in the middle of a game, what somebody had dropped was taken for
+  a place where runes appear, and after it was gone so was whatever had got its number. A
+  vote for the BFG or for power armor brought cells to that level only.
 * Whoever won a duel could be announced, and written down, under the other one's name. A
   slot of 1v1 is called what its duellist is called, but v2.75 left it its old name if the
   other slot had theirs, be it from the duel before: it was enough for the same two to come

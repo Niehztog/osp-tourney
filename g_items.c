@@ -117,6 +117,14 @@ void DoRespawn(edict_t *ent)
             if (!OSP_disableItems(ent))
                 count++;
 
+        // None of them is allowed any more.  v2.75 went past the end of the team then.
+        // That can change, so have another look later.
+        if (!count) {
+            master->think = DoRespawn;
+            master->nextthink = level.framenum + 30 * BASE_FRAMERATE;
+            return;
+        }
+
         choice = Q_rand_uniform(count);
 
         for (count = 0, ent = master; count < choice || OSP_disableItems(ent); ent = ent->chain)
@@ -196,7 +204,9 @@ static bool Pickup_Powerup(edict_t *ent, edict_t *other)
         SetRespawn(ent, ent->item->quantity);
     if (((int)dmflags->value & DF_INSTANT_ITEMS) || ((ent->item->use == Use_Quad) && (ent->spawnflags & DROPPED_PLAYER_ITEM))) {
         if ((ent->item->use == Use_Quad) && (ent->spawnflags & DROPPED_PLAYER_ITEM))
-            quad_drop_timeout_hack = (ent->nextthink - level.framenum) / FRAMETIME;
+            // Both are frames.  They were seconds once, and were still divided by the
+            // length of a frame here: a Quad with 20 seconds left was good for 200.
+            quad_drop_timeout_hack = ent->nextthink - level.framenum;
         ent->item->use(other, ent->item);
     }
 
@@ -1033,9 +1043,6 @@ void droptofloor(edict_t *ent)
 {
     trace_t     tr;
     vec3_t      dest;
-    int         count;
-    // Function scope, not inside the `if (ent->team)` block below.
-    edict_t     *master;
 
     VectorSet(ent->mins, -15, -15, -15);
     VectorSet(ent->maxs, 15, 15, 15);
@@ -1088,21 +1095,11 @@ void droptofloor(edict_t *ent)
 
     gi.linkentity(ent);
 
-    if (OSP_disableItems(ent)) {
-        count = 0;
-        if (ent->team) {
-            // A genuinely redundant second `count = 0`, faithfully reproduced.
-            master = ent->teammaster;
-            count = 0;
-            for (ent = master; ent; ent = ent->chain)
-                if (!OSP_disableItems(ent))
-                    count++;
-            if (!count)
-                ent = master;
-        }
-        if (!count)
-            SetRespawn(ent, 65000);
-    }
+    // DoRespawn takes one of a team that is allowed.  v2.75 looked for one here as well,
+    // while the rest of the team was not linked yet: if the first two were not allowed, the
+    // third never came.
+    if (!ent->team && OSP_disableItems(ent))
+        SetRespawn(ent, 65000);
 }
 
 /*
@@ -1178,11 +1175,6 @@ be on an entity that hasn't spawned yet.
 // gamei386.so: 00021894..00021B34
 void SpawnItem(edict_t *ent, const gitem_t *item)
 {
-    // ONE function-scope `master`, shared by all three chain walks.  The
-    // original spelled each walk as a `for` with a dead init clause; they are
-    // `while`s here.
-    edict_t *master;
-
     PrecacheItem(item);
 
     if (ent->spawnflags) {
@@ -1192,63 +1184,25 @@ void SpawnItem(edict_t *ent, const gitem_t *item)
         }
     }
 
-    // some items will be prevented in deathmatch
+    // some items will be prevented in deathmatch, also those in a team: v2.75 left the body
+    // armor on q2dm8 and the BFG on q2dm2, whatever dmflags said
     if (deathmatch->value) {
         if ((int)dmflags->value & DF_NO_ARMOR) {
             if (item->pickup == Pickup_Armor) {
-                if (ent->team) {
-                    master = ent;
-                    while (ent) {
-                        if (!OSP_disableItems(ent))
-                            break;
-                        ent = ent->chain;
-                    }
-                    if (!ent) {
-                        G_FreeEdict(master);
-                        return;
-                    }
-                } else {
-                    G_FreeEdict(ent);
-                    return;
-                }
+                G_FreeEdict(ent);
+                return;
             }
         }
         if ((int)dmflags->value & DF_NO_HEALTH) {
             if (item->pickup == Pickup_Health || item->pickup == Pickup_Adrenaline || item->pickup == Pickup_AncientHead) {
-                if (ent->team) {
-                    master = ent;
-                    while (ent) {
-                        if (!OSP_disableItems(ent))
-                            break;
-                        ent = ent->chain;
-                    }
-                    if (!ent) {
-                        G_FreeEdict(master);
-                        return;
-                    }
-                } else {
-                    G_FreeEdict(ent);
-                    return;
-                }
+                G_FreeEdict(ent);
+                return;
             }
         }
         if ((int)dmflags->value & DF_INFINITE_AMMO) {
             if ((item->flags == IT_AMMO) || (strcmp(ent->classname, "weapon_bfg") == 0)) {
-                if (ent->team) {
-                    master = ent;
-                    while (ent) {
-                        if (!OSP_disableItems(ent))
-                            break;
-                        ent = ent->chain;
-                    }
-                    if (!ent) {
-                        G_FreeEdict(master);
-                        return;
-                    }
-                } else {
-                    G_FreeEdict(ent);
-                    return;
-                }
+                G_FreeEdict(ent);
+                return;
             }
         }
     }

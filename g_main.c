@@ -671,10 +671,20 @@ static void G_RunFrame(void)
                     ClientBegin(ent);
                 }
 
+                // All items are there for the next round.  v2.75 did this with whatever had
+                // something to think: a grenade in the air went off, a lift on its way
+                // stopped short, and every door got one more trigger each time, until the
+                // server had no room for more entities and ended.
                 ent = g_edicts + ((int)game.maxclients + 1);
                 for (i = (int)(game.maxclients + 1); i < globals.num_edicts;
                      i++, ent++) {
-                    if (!ent->inuse || !ent->think)
+                    // EndDMLevel has made one of these, which stayed for good
+                    if (ent->inuse && !ent->targetname && ent->classname &&
+                        !strcmp(ent->classname, "target_changelevel")) {
+                        G_FreeEdict(ent);
+                        continue;
+                    }
+                    if (!ent->inuse || !ent->think || !ent->item)
                         continue;
                     if ((!ent->team || ent == ent->teammaster) &&
                         !OSP_disableItems(ent))

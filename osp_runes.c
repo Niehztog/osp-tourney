@@ -85,6 +85,21 @@ bool OSP_Pickup_Rune(edict_t *ent, edict_t *other)
     return true;
 }
 
+// Whether a rune can appear here: at what the map has in the way of items and of places to
+// arrive at.  What somebody has dropped is not one of them.  v2.75 took that too when runes
+// were voted for in the middle of a game, and once it was gone the runes came to the middle
+// of the map, or to whatever had got its number.
+static bool OSP_isRuneSpot(const edict_t *ent)
+{
+    if (!ent->inuse || !ent->classname ||
+        (ent->item && (ent->spawnflags & (DROPPED_ITEM | DROPPED_PLAYER_ITEM))))
+        return false;
+
+    return strstr(ent->classname, "ammo_") || strstr(ent->classname, "weapon_") ||
+           strstr(ent->classname, "item_") || strstr(ent->classname, "misc_teleporter") ||
+           strstr(ent->classname, "info_player");
+}
+
 /*
 ==============
 OSP_randomRuneSpot     <INVENTED NAME>
@@ -98,13 +113,20 @@ why it has to be defined here ahead of them.
 // gamei386.so: absent
 static edict_t *OSP_randomRuneSpot(void)
 {
+    int     i;
     int     n;
+    edict_t *ent;
 
     if (!rune_spawncount)
         return NULL;
 
     n = Q_rand() % rune_spawncount;
-    return rune_spawnpoint[n];
+    for (i = 0; i < rune_spawncount; i++) {
+        ent = rune_spawnpoint[(n + i) % rune_spawncount];
+        if (OSP_isRuneSpot(ent))
+            return ent;
+    }
+    return NULL;
 }
 
 /*
@@ -326,14 +348,7 @@ void OSP_setupRuneSpawn(int delay)
     rune_spawncount = 0;
 
     for (i = game.maxclients + 1; i < globals.num_edicts; i++, ent++) {
-        if (!ent->inuse)
-            continue;
-
-        if (!strstr(ent->classname, "ammo_") &&
-            !strstr(ent->classname, "weapon_") &&
-            !strstr(ent->classname, "item_") &&
-            !strstr(ent->classname, "misc_teleporter") &&
-            !strstr(ent->classname, "info_player"))
+        if (!OSP_isRuneSpot(ent))
             continue;
 
         rune_spawnpoint[rune_spawncount++] = ent;
@@ -664,7 +679,8 @@ void OSP_checkMinRunes(void)
         items = FindItemByClassname(runenames[i]);
 
         spot = OSP_randomRuneSpot();
-        OSP_spawnRuneAt(items, spot);
+        if (spot)
+            OSP_spawnRuneAt(items, spot);
     }
 }
 

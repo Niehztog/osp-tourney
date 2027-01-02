@@ -2000,6 +2000,7 @@ void OSP_changeItems(void)
         if (!(int)a_c->value)
             OSP_spawnItem("ammo_cells");
         gi.cvar_set("allow_bfg", "1");
+        gi.cvar_set("allow_ammo_cells", "1");   // or there are none on the next level
     } else {
         if ((int)a_bfg->value)
             OSP_removeItem("weapon_bfg");
@@ -2015,6 +2016,7 @@ void OSP_changeItems(void)
             OSP_spawnItem("ammo_cells");
         gi.cvar_set("allow_item_powershield", "1");
         gi.cvar_set("allow_item_powerscreen", "1");
+        gi.cvar_set("allow_ammo_cells", "1");
     } else {
         if ((int)a_pscreen->value)
             OSP_removeItem("item_power_screen");
@@ -2082,8 +2084,16 @@ void OSP_removeItem(char *classname)
          t++, ent++) {
         if (!ent->inuse)
             continue;
-        if (!strcmp(classname, ent->classname))
+        if (strcmp(classname, ent->classname))
+            continue;
+        // one that somebody has dropped never comes back
+        if (ent->spawnflags & (DROPPED_ITEM | DROPPED_PLAYER_ITEM))
+            G_FreeEdict(ent);
+        else if (!ent->team)
             SetRespawn(ent, 65000);
+        // Another of its team can take its place.  With v2.75 nothing came there any more.
+        else if (!(ent->svflags & SVF_NOCLIENT))
+            SetRespawn(ent, 1);
     }
 }
 
