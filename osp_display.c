@@ -727,9 +727,9 @@ void OSP_showScores(int *list, int count, edict_t *ent)
     }
 
     if (level.intermission_framenum != 0 && sync_stat != 8)
-        ent->client->ps.stats[27] = 0x62a;
+        ent->client->ps.stats[27] = CS_OSP_ENDINFO;
     else
-        ent->client->ps.stats[27] = 0x629;
+        ent->client->ps.stats[27] = CS_OSP_VERSION;
 
     gi.WriteByte(svc_layout);
     gi.WriteString(buf);

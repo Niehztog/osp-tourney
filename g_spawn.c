@@ -1077,20 +1077,20 @@ void SP_worldspawn(edict_t *ent)
 
     if (m_mode > 1) {
         Q_snprintf(buf, sizeof(buf), "%15s", teams[0].greenname);
-        gi.configstring(0x625, buf);
+        gi.configstring(CS_OSP_TEAM(0), buf);
         Q_snprintf(buf, sizeof(buf), "%15s", teams[1].greenname);
-        gi.configstring(0x627, buf);
+        gi.configstring(CS_OSP_TEAM(1), buf);
     }
 
     Q_strlcpy(buf, "OSP Tourney DM v(2.75)", sizeof(buf));
     for (i = 0; i < strlen(buf) ; i++)
         buf[i] |= 128;
-    gi.configstring(0x629, buf);
+    gi.configstring(CS_OSP_VERSION, buf);
 
     Q_strlcpy(buf, match_endinfo->string, 64);
     for (i = 0; i < strlen(buf) ; i++)
         buf[i] |= 128;
-    gi.configstring(0x62a, buf);
+    gi.configstring(CS_OSP_ENDINFO, buf);
 
     if (!match_endmusic || !match_endmusic->string[0] ||
         !strcmp(match_endmusic->string, "default")) {

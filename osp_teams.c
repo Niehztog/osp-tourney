@@ -124,7 +124,7 @@ static void OSP_nameTeam(int team, const char *name)
         teams[team].greenname[i] += 128;
 
     Q_snprintf(cell, sizeof(cell), "%15s", teams[team].greenname);
-    gi.configstring(0x625 + team * 2, cell);
+    gi.configstring(CS_OSP_TEAM(team), cell);
 }
 
 // Whether somebody can go onto a team, by its name, by its joincode or from the menu,
@@ -267,9 +267,9 @@ bool OSP_addTeamMember(edict_t *ent, int requested_team)
     }
 
     Q_snprintf(tmp, sizeof(tmp), "%15s", teams[team].netname);
-    OSP_clientConfigString(ent, 0x625 + team * 2, tmp);
+    OSP_clientConfigString(ent, CS_OSP_TEAM(team), tmp);
     Q_snprintf(tmp, sizeof(tmp), "%15s", teams[1 - team].greenname);
-    OSP_clientConfigString(ent, 0x625 + (1 - team) * 2, tmp);
+    OSP_clientConfigString(ent, CS_OSP_TEAM(1 - team), tmp);
 
     if (m_mode == 2)
         gi.bprintf(PRINT_HIGH, "%s joined team \"%s\"\n",
@@ -394,9 +394,9 @@ bool OSP_defaultTeam(edict_t *ent)
         gi.unicast(ent, true);
 
         Q_snprintf(msgbuf, sizeof(msgbuf), "%15s", teams[team].netname);
-        OSP_clientConfigString(ent, 0x625 + team * 2, msgbuf);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(team), msgbuf);
         Q_snprintf(msgbuf, sizeof(msgbuf), "%15s", teams[1 - team].greenname);
-        OSP_clientConfigString(ent, 0x625 + (1 - team) * 2, msgbuf);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(1 - team), msgbuf);
     } else {
         char        userinfo[MAX_INFO_STRING];
 
@@ -467,9 +467,9 @@ static bool OSP_1v1Slot(edict_t *ent, int team)
 
     if (!(ent->flags & FL_OSP_NOCMD)) {
         Q_snprintf(tmp, sizeof(tmp), "%15s", teams[team].netname);
-        OSP_clientConfigString(ent, 0x625 + team * 2, tmp);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(team), tmp);
         Q_snprintf(tmp, sizeof(tmp), "%15s", teams[1 - team].greenname);
-        OSP_clientConfigString(ent, 0x625 + (1 - team) * 2, tmp);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(1 - team), tmp);
     }
     return true;
 }
@@ -694,7 +694,7 @@ void OSP_removeTeamMember(edict_t *ent, bool quiet)
 
     if (!quiet && !(ent->flags & FL_OSP_BOT)) {
         Q_snprintf(buf, sizeof(buf), "%15s", teams[tno].greenname);
-        OSP_clientConfigString(ent, 0x625 + tno * 2, buf);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(tno), buf);
     }
 
     OSP_Stats_TeamLeave(ent);
@@ -770,9 +770,9 @@ bool OSP_readdTeamMember(edict_t *ent)
         gi.unicast(ent, true);
 
         Q_snprintf(tmp, sizeof(tmp), "%15s", teams[team].netname);
-        OSP_clientConfigString(ent, 0x625 + team * 2, tmp);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(team), tmp);
         Q_snprintf(tmp, sizeof(tmp), "%15s", teams[1 - team].greenname);
-        OSP_clientConfigString(ent, 0x625 + (1 - team) * 2, tmp);
+        OSP_clientConfigString(ent, CS_OSP_TEAM(1 - team), tmp);
     } else {
         char    userinfo[MAX_INFO_STRING];
 
@@ -811,7 +811,7 @@ bool OSP_readdTeamMember(edict_t *ent)
     return true;
 }
 
-// The two team-score status bar cells are configstrings 0x626 and 0x628; a
+// The two team-score status bar cells are configstrings CS_OSP_SCORE(0) and (1); a
 // client sees its OWN as "(own frags) team [/fraglimit]" and the other team's
 // as a bare count. The three functions below are the same formatting for one
 // client, for a whole team, and for an observer.
@@ -836,7 +836,7 @@ void OSP_initTeamFrags(edict_t *ent)
                     (int)fraglimit->value);
             Q_snprintf(buf, sizeof(buf), "%13s", tmp);
         }
-        OSP_clientConfigString(ent, 0x626 + teamidx * 2, buf);
+        OSP_clientConfigString(ent, CS_OSP_SCORE(teamidx), buf);
 
         if (ent->client->resp.osp_r210) {
             if (!(int)fraglimit->value)
@@ -845,7 +845,7 @@ void OSP_initTeamFrags(edict_t *ent)
                 Q_snprintf(tmp, sizeof(tmp), "%i/%i", teams[1 - teamidx].osp_m0f8, (int)fraglimit->value);
                 Q_snprintf(buf, sizeof(buf), "%13s", tmp);
             }
-            OSP_clientConfigString(ent, 0x626 + (1 - teamidx) * 2, buf);
+            OSP_clientConfigString(ent, CS_OSP_SCORE(1 - teamidx), buf);
         }
     }
 }
@@ -879,7 +879,7 @@ void OSP_playerTeamFrags(edict_t *ent)
                     teams[teamidx].osp_m0f8, (int)fraglimit->value);
             Q_snprintf(buf, sizeof(buf), "%13s", tmp);
         }
-        OSP_clientConfigString(other, 0x626 + teamidx * 2, buf);
+        OSP_clientConfigString(other, CS_OSP_SCORE(teamidx), buf);
     }
 }
 
@@ -900,7 +900,7 @@ void OSP_observerTeamFrags(edict_t *ent)
                 Q_snprintf(num, sizeof(num), "%13s", msg);
             }
             if (!(ent->flags & FL_OSP_NOCMD))
-                OSP_clientConfigString(ent, 0x626 + n * 2, num);
+                OSP_clientConfigString(ent, CS_OSP_SCORE(n), num);
         }
     }
 }
@@ -938,7 +938,7 @@ void OSP_updateTeamFrags(void)
                             other->client->resp.team == i ||
                             (other->flags & FL_OSP_NOCMD))
                             continue;
-                        OSP_clientConfigString(other, 0x626 + i * 2, buf);
+                        OSP_clientConfigString(other, CS_OSP_SCORE(i), buf);
                     }
 
                     if (!(int)fraglimit->value)
@@ -952,7 +952,7 @@ void OSP_updateTeamFrags(void)
                     else
                         gi.cvar_set("Score_B", buf);
                 } else
-                    gi.configstring(0x626 + i * 2, buf);
+                    gi.configstring(CS_OSP_SCORE(i), buf);
 
                 teams[i].osp_m110 = teams[i].osp_m0f8;
                 teams[i].osp_m118 = (int)fraglimit->value;
@@ -1102,7 +1102,7 @@ void OSP_teamname_cmd(edict_t *ent)
             continue;
         if (player->client->resp.team == tnum) {
             Q_snprintf(buf, sizeof(buf), "%15s", teams[tnum].netname);
-            OSP_clientConfigString(player, 0x625 + tnum * 2, buf);
+            OSP_clientConfigString(player, CS_OSP_TEAM(tnum), buf);
             gi.WriteByte(svc_stufftext);
             gi.WriteString(cmd);
             gi.unicast(player, true);
@@ -2257,9 +2257,9 @@ void OSP_showTeamScores(edict_t *ent)
     buf[0] = 0;
 
     if (level.intermission_framenum != 0)
-        ent->client->ps.stats[27] = 0x62a;
+        ent->client->ps.stats[27] = CS_OSP_ENDINFO;
     else
-        ent->client->ps.stats[27] = 0x629;
+        ent->client->ps.stats[27] = CS_OSP_VERSION;
 
     size = strlen(buf);
     basey = 0;
@@ -2578,9 +2578,9 @@ void OSP_showBIGTeamScores(edict_t *ent)
     buf[0] = 0;
 
     if (level.intermission_framenum != 0)
-        ent->client->ps.stats[27] = 0x62a;
+        ent->client->ps.stats[27] = CS_OSP_ENDINFO;
     else
-        ent->client->ps.stats[27] = 0x629;
+        ent->client->ps.stats[27] = CS_OSP_VERSION;
 
     size = strlen(buf);
     basey = 0;
@@ -2844,9 +2844,9 @@ void OSP_show1v1Scores(edict_t *ent)
     buf[0] = 0;
 
     if (level.intermission_framenum != 0)
-        ent->client->ps.stats[27] = 0x62a;
+        ent->client->ps.stats[27] = CS_OSP_ENDINFO;
     else
-        ent->client->ps.stats[27] = 0x629;
+        ent->client->ps.stats[27] = CS_OSP_VERSION;
 
     size = strlen(buf);
     basey = 0;

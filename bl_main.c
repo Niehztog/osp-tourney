@@ -594,6 +594,18 @@ void BotLib_BotStartFrame(float time)
     } //end for
 } //end of the function BotLib_BotStartFrame
 //===========================================================================
+// a bot library knows MAX_MODELINDEXES models, and with g_protocol_extensions 1
+// there can be more.  It sees none where there is one of those.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static int BotModelindex(int i)
+{
+    return i < MAX_MODELINDEXES ? i : 0;
+} //end of the function BotModelindex
+//===========================================================================
 // sends an entity update to the bot library
 //
 // Parameter:               -
@@ -613,10 +625,10 @@ void BotLib_BotUpdateEntity(edict_t *ent)
     VectorCopy(ent->mins, bue.mins);
     VectorCopy(ent->maxs, bue.maxs);
     bue.solid = ent->solid;
-    bue.modelindex = ent->s.modelindex;
-    bue.modelindex2 = ent->s.modelindex2;
-    bue.modelindex3 = ent->s.modelindex3;
-    bue.modelindex4 = ent->s.modelindex4;
+    bue.modelindex = BotModelindex(ent->s.modelindex);
+    bue.modelindex2 = BotModelindex(ent->s.modelindex2);
+    bue.modelindex3 = BotModelindex(ent->s.modelindex3);
+    bue.modelindex4 = BotModelindex(ent->s.modelindex4);
     bue.frame = ent->s.frame;
     bue.skinnum = ent->s.skinnum;
     bue.effects = ent->s.effects;

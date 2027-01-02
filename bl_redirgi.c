@@ -673,9 +673,7 @@ int Bot_modelindex(const char *name)
 
     i = newgameimport.modelindex(name);
     if (i < 0 || i >= MAX_MODELINDEXES)
-    {
-        newgameimport.error("modelindex out of range\n");
-    } //end if
+        return i; //the bots know nothing of it
     //if the modelindex isn't set yet
     if (!modelindexes[i] && name)
     {
@@ -704,9 +702,7 @@ int Bot_soundindex(const char *name)
 
     i = newgameimport.soundindex(name);
     if (i < 0 || i >= MAX_SOUNDINDEXES)
-    {
-        newgameimport.error("soundindex out of range\n");
-    } //end if
+        return i; //the bots know nothing of it
     //if the soundindex isn't set yet
     if (!soundindexes[i] && name)
     {
@@ -735,9 +731,7 @@ int Bot_imageindex(const char *name)
 
     i = newgameimport.imageindex(name);
     if (i < 0 || i >= MAX_IMAGEINDEXES)
-    {
-        newgameimport.error("imageindex out of range\n");
-    } //end if
+        return i; //the bots know nothing of it
     //if the imageindex isn't set yet
     if (!imageindexes[i] && name)
     {
@@ -767,9 +761,7 @@ void Bot_setmodel(edict_t *ent, const char *name)
     newgameimport.setmodel(ent, name);
     i = ent->s.modelindex;
     if (i < 0 || i >= MAX_MODELINDEXES)
-    {
-        newgameimport.error("modelindex out of range\n");
-    } //end if
+        return; //the bots know nothing of it
     //if the modelindex isn't set yet
     if (!modelindexes[i])
     {
@@ -1101,6 +1093,44 @@ void Bot_WriteString(const char *s)
     networkmessage.writebyte += len;
 } //end of the function Bot_WriteString
 //===========================================================================
+// one coordinate, as the engine writes it: a level can be larger with
+// g_protocol_extensions 1, and what does not fit into 15 bits takes three bytes
+// then, with the lowest one set
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static void Bot_WriteCoord(int c)
+{
+#if USE_NEW_GAME_API
+    unsigned char *p;
+    unsigned int v;
+
+    if (game.csr.extended)
+    {
+        v = (unsigned int) c << 1;
+        if (c >= -0x4000 && c <= 0x3fff)
+        {
+            if (!(p = BotMessageSpace(2)))
+                return;
+            p[0] = v & 0xff;
+            p[1] = (v >> 8) & 0xff;
+            networkmessage.writebyte += 2;
+            return;
+        } //end if
+        if (!(p = BotMessageSpace(3)))
+            return;
+        p[0] = (v & 0xff) | 1;
+        p[1] = (v >> 8) & 0xff;
+        p[2] = (v >> 16) & 0xff;
+        networkmessage.writebyte += 3;
+        return;
+    } //end if
+#endif
+    Bot_WriteShort(c);
+} //end of the function Bot_WriteCoord
+//===========================================================================
 //
 // Parameter:               -
 // Returns:                 -
@@ -1110,9 +1140,10 @@ void Bot_WriteString(const char *s)
 // gamei386.so: 0007A920..0007AA55
 void Bot_WritePosition(const vec3_t pos)
 {
-    Bot_WriteShort((int)(pos[0] * 8));
-    Bot_WriteShort((int)(pos[1] * 8));
-    Bot_WriteShort((int)(pos[2] * 8));
+    int i;
+
+    for (i = 0; i < 3; i++)
+        Bot_WriteCoord((int)(pos[i] * 8));
 } //end of the function Bot_WritePosition
 //===========================================================================
 //

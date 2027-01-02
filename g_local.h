@@ -1587,10 +1587,17 @@ extern  int         manual_map;
 // edict_t.flags bit 0x10000 -- the mod's "this client is a bot" flag.
 #define FL_OSP_BOT      0x10000
 
-// The three configstring slots the match status line uses.
-#define CS_OSP_STATUS_DM    0x623
-#define CS_OSP_STATUS_A     0x626
-#define CS_OSP_STATUS_B     0x628
+// What the status bar shows as text: the first of the general configstrings.  v2.75 had
+// their numbers, 0x620 to 0x62a.  With g_protocol_extensions 1 those are for models.
+#define CS_OSP_ID           (game.csr.general + 0)              // whom one is looking at
+#define CS_OSP_CLOCK        (game.csr.general + 1)
+#define CS_OSP_BEHIND       (game.csr.general + 2)
+#define CS_OSP_STATUS_DM    (game.csr.general + 3)              // frags, or "WARMUP"
+#define CS_OSP_RANK         (game.csr.general + 4)
+#define CS_OSP_TEAM(t)      (game.csr.general + 5 + (t) * 2)    // the name of a team
+#define CS_OSP_SCORE(t)     (game.csr.general + 6 + (t) * 2)
+#define CS_OSP_VERSION      (game.csr.general + 9)
+#define CS_OSP_ENDINFO      (game.csr.general + 10)
 
 // item_settings bits, read off the vote handlers' and/or masks.
 #define ITEM_SET_QUAD   1

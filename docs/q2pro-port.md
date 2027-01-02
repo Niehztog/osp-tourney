@@ -799,6 +799,13 @@ here, and so is everything the audit it asked for turned up afterwards.
 * Whoever had the voting menu open when a vote for the item switches began, and went on to
   one of its pages, read "Umm, what were we voting for?".
 * The text of a vote for the item switches had "team damage" on or off by `team_hurtself`.
+* With `g_protocol_extensions 1` the server lost every client as soon as somebody fired a
+  shot. The messages that the game writes go through the bot layer, which wrote
+  positions as they were in 1997, and Q2PRO reads 15 bits or 23 then
+  (`Bot_WriteCoord`). More than 255 models, sounds or pictures, which a level can have
+  with it, were an error that ended the game: the bots know nothing of the rest now. And
+  the texts of the status bar had fixed numbers, `0x620` to `0x62a`, which are models in
+  that layout; they are counted from `game.csr.general`.
 **`match_mode` was never range-checked.** It selects the ruleset and only 0..3
 exist, but all three of its read sites took `(int)match_mode->value` raw and the
 mode chain in `OSP_gameInit` ended in a catch-all `else`. Anything outside the

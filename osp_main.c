@@ -1186,22 +1186,22 @@ void OSP_clearStats(edict_t *ent)
 void OSP_restartStats(edict_t *ent)
 {
     if (sync_stat > 0)
-        ent->client->ps.stats[17] = 0x621;
+        ent->client->ps.stats[17] = CS_OSP_CLOCK;
     else
         ent->client->ps.stats[17] = 0;
 
     if (m_mode < 2) {
-        ent->client->ps.stats[18] = 0x623;
-        ent->client->ps.stats[19] = 0x622;
+        ent->client->ps.stats[18] = CS_OSP_STATUS_DM;
+        ent->client->ps.stats[19] = CS_OSP_BEHIND;
         if (sync_stat < 4 || ent->client->resp.entered == 2)
             ent->client->ps.stats[20] = 0;
         else
-            ent->client->ps.stats[20] = 0x624;
+            ent->client->ps.stats[20] = CS_OSP_RANK;
     } else {
-        ent->client->ps.stats[18] = 0x625;
-        ent->client->ps.stats[19] = 0x626;
-        ent->client->ps.stats[20] = 0x627;
-        ent->client->ps.stats[21] = 0x628;
+        ent->client->ps.stats[18] = CS_OSP_TEAM(0);
+        ent->client->ps.stats[19] = CS_OSP_SCORE(0);
+        ent->client->ps.stats[20] = CS_OSP_TEAM(1);
+        ent->client->ps.stats[21] = CS_OSP_SCORE(1);
     }
 }
 
@@ -1259,7 +1259,7 @@ void OSP_setStats(edict_t *ent)
                 Q_snprintf(num, sizeof(num), "%i/%i", cl->resp.osp_r208,
                         active_clients);
                 Q_snprintf(buf, sizeof(buf), "%5s", num);
-                OSP_clientConfigString(ent, 0x624, buf);
+                OSP_clientConfigString(ent, CS_OSP_RANK, buf);
                 cl->resp.osp_r09c = cl->resp.osp_r208;
                 cl->resp.osp_r090 = active_clients;
             }
@@ -1272,7 +1272,7 @@ void OSP_setStats(edict_t *ent)
                                cl->chase_target->client->resp.osp_r208,
                                active_clients);
                     Q_snprintf(buf, sizeof(buf), "%5s", num);
-                    OSP_clientConfigString(ent, 0x624, buf);
+                    OSP_clientConfigString(ent, CS_OSP_RANK, buf);
                     cl->resp.osp_r09c =
                         cl->chase_target->client->resp.osp_r208;
                     cl->resp.osp_r090 = active_clients;
@@ -1297,7 +1297,7 @@ void OSP_DoRankSort(void)
 
     count = 0;
     if (sync_stat < 4) {
-        gi.configstring(0x622, " ");
+        gi.configstring(CS_OSP_BEHIND, " ");
         return;
     }
 
@@ -1366,7 +1366,7 @@ void OSP_DoRankSort(void)
 }
 
 // The two status-bar cells above the scoreboard: the score/fraglimit cell
-// (configstring 0x623) and the "+n ahead / -n behind" cell (0x622).  A client
+// (CS_OSP_STATUS_DM) and the "+n ahead / -n behind" cell (CS_OSP_BEHIND).  A client
 // in chasecam sees the target's numbers, not its own, which is what the
 // separate `me` and `show` respawn pointers are for.  Both cells are only sent
 // when something in them has actually changed.
@@ -1405,7 +1405,7 @@ void OSP_showFrags(edict_t *ent)
             Q_snprintf(scratch, sizeof(scratch), "%8s", line);
         }
 
-        OSP_clientConfigString(ent, 0x623, scratch);
+        OSP_clientConfigString(ent, CS_OSP_STATUS_DM, scratch);
         mine->osp_r098 = (int)fraglimit->value;
     }
 
@@ -1429,14 +1429,14 @@ void OSP_showFrags(edict_t *ent)
             }
         }
 
-        OSP_clientConfigString(ent, 0x622, scratch);
+        OSP_clientConfigString(ent, CS_OSP_BEHIND, scratch);
         mine->osp_r094 = show->osp_r0a8;
     }
 
     mine->osp_r0a0 = show->score;
 }
 
-// The match clock.  Pushes "MM:SS" into configstring 0x621 and into the
+// The match clock.  Pushes "MM:SS" into configstring CS_OSP_CLOCK and into the
 // time_remaining serverinfo cvar once a second (time_update = framenum + 9);
 // announces the 10 / 5 / 1 minute marks once each through the start_count
 // bitmask, and blinks the last minute by writing the string in green -- every
@@ -1453,7 +1453,7 @@ void OSP_updateClock(void)
 
     if (frag_offset && !start_suddendeath) {
         start_suddendeath = 1;
-        gi.configstring(0x621, "DEATH");
+        gi.configstring(CS_OSP_CLOCK, "DEATH");
         gi.cvar_set("time_remaining", "SuddenDeath");
         return;
     }
@@ -1508,7 +1508,7 @@ void OSP_updateClock(void)
                 for (i = 0; i < strlen(buf); i++)
                     buf[i] += 128;
 
-            gi.configstring(0x621, buf);
+            gi.configstring(CS_OSP_CLOCK, buf);
 
             if (time_blink) {
                 if (!blink_on_count--)
@@ -1522,7 +1522,7 @@ void OSP_updateClock(void)
         } else {
             Q_strlcpy(buf, "  OFF", sizeof(buf));
             gi.cvar_set("time_remaining", "NoTimelimit");
-            gi.configstring(0x621, buf);
+            gi.configstring(CS_OSP_CLOCK, buf);
             time_blink = 0;
             time_update = level.framenum + 60;
         }
@@ -1546,7 +1546,7 @@ void OSP_updateClock(void)
         Q_snprintf(buf, sizeof(buf), "%2i:%.2i", mins, seconds);
         gi.cvar_set("time_remaining", buf);
         time_update = level.framenum + 9;
-        gi.configstring(0x621, buf);
+        gi.configstring(CS_OSP_CLOCK, buf);
     }
 }
 
@@ -1632,7 +1632,7 @@ bool PlayerIdCanSee(edict_t *targ, edict_t *other)
 
 // The player-ID overlay.  Pick whichever in-play client is closest to the
 // crosshair -- largest forward.dir, and at least 0.9, so roughly a 25 degree
-// cone -- confirm line of sight, and push the name to configstring 0x620.
+// cone -- confirm line of sight, and push the name to configstring CS_OSP_ID.
 // resp.osp_r038 caches the last string sent so the unicast only goes out when
 // it changes.  Returns the configstring index, or 0 when there is nobody to
 // name, which is what OSP_setStats puts in ps.stats[16].
@@ -1682,10 +1682,10 @@ int OSP_setID(edict_t *ent)
             if (strcmp(ent->client->resp.osp_r038, line)) {
                 Q_strlcpy(ent->client->resp.osp_r038, line,
                           sizeof(ent->client->resp.osp_r038));
-                OSP_clientConfigString(ent, 0x620, line);
+                OSP_clientConfigString(ent, CS_OSP_ID, line);
             }
 
-            return 0x620;
+            return CS_OSP_ID;
         } else {
             if (ent->client->resp.osp_r204) {
                 Q_snprintf(line, sizeof(line), "Viewing \"%s\"",
@@ -1696,10 +1696,10 @@ int OSP_setID(edict_t *ent)
                 if (strcmp(ent->client->resp.osp_r038, line)) {
                     Q_strlcpy(ent->client->resp.osp_r038, line,
                               sizeof(ent->client->resp.osp_r038));
-                    OSP_clientConfigString(ent, 0x620, line);
+                    OSP_clientConfigString(ent, CS_OSP_ID, line);
                 }
 
-                return 0x620;
+                return CS_OSP_ID;
             }
         }
     }
@@ -2279,7 +2279,7 @@ void OSP_checkSync(void)
             ent->client->resp.osp_r09c = -1;
 
             if (m_mode < 2)
-                ent->client->ps.stats[20] = 0x624;
+                ent->client->ps.stats[20] = CS_OSP_RANK;
             else {
                 for (j = 0; j < 2; j++) {
                     teams[j].osp_m110 = -1999;
@@ -2432,10 +2432,10 @@ int OSP_CheckReady(void)
         syncret = 2;
 
         if (m_mode < 2)
-            gi.configstring(0x623, "STARTING");
+            gi.configstring(CS_OSP_STATUS_DM, "STARTING");
         else {
-            gi.configstring(0x626, "     STARTING");
-            gi.configstring(0x628, "     STARTING");
+            gi.configstring(CS_OSP_SCORE(0), "     STARTING");
+            gi.configstring(CS_OSP_SCORE(1), "     STARTING");
         }
 
         OSP_setShowParams();
@@ -2446,7 +2446,7 @@ int OSP_CheckReady(void)
             if (!ent->inuse || !ent->client)
                 continue;
 
-            ent->client->ps.stats[17] = 0x621;
+            ent->client->ps.stats[17] = CS_OSP_CLOCK;
             ent->client->resp.osp_r0ac = level.framenum;
 
             Q_strlcpy(userinfo, ent->client->pers.userinfo, sizeof(userinfo));

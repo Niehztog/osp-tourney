@@ -809,9 +809,9 @@ static void G_RunFrame(void)
             match_paused = 2;
 
             if (who_paused == -1)
-                gi.configstring(0x621, "Pause");
+                gi.configstring(CS_OSP_CLOCK, "Pause");
             else if (who_paused == -2)
-                gi.configstring(0x621, " Wait");
+                gi.configstring(CS_OSP_CLOCK, " Wait");
 
             {
                 edict_t *ent;
@@ -948,7 +948,7 @@ static void G_RunFrame(void)
             char    message[16];
 
             Q_snprintf(message, sizeof(message), "TO %.2d", secs);
-            gi.configstring(0x621, message);
+            gi.configstring(CS_OSP_CLOCK, message);
         }
     }
     pause_time -= FRAMETIME;

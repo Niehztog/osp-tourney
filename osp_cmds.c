@@ -150,7 +150,7 @@ void OSP_ready_cmd(edict_t *ent, int quiet)
                        ent->client->pers.greenname);
 
         if (m_mode < 2 && !(ent->flags & FL_OSP_NOCMD))
-            OSP_clientConfigString(ent, 0x623, "* WARMUP");
+            OSP_clientConfigString(ent, CS_OSP_STATUS_DM, "* WARMUP");
         else if (!(ent->flags & FL_OSP_NOCMD) && quiet < 2) {
             for (t = 1; t <= game.maxclients; t++) {
                 cli = g_edicts + t;
@@ -162,17 +162,17 @@ void OSP_ready_cmd(edict_t *ent, int quiet)
                 for (x = 0; x < 2; x++) {
                     if (OSP_teamCount(x) &&
                         OSP_teamReady(x) == OSP_teamCount(x))
-                        OSP_clientConfigString(cli, 0x626 + x * 2,
+                        OSP_clientConfigString(cli, CS_OSP_SCORE(x),
                                                "     * WARMUP");
                     else if (cli->client->resp.osp_r20c &&
                              x == cli->client->resp.team)
-                        OSP_clientConfigString(cli, 0x626 + x * 2,
+                        OSP_clientConfigString(cli, CS_OSP_SCORE(x),
                                                "     + WARMUP");
                     else if (OSP_teamReady(x))
-                        OSP_clientConfigString(cli, 0x626 + x * 2,
+                        OSP_clientConfigString(cli, CS_OSP_SCORE(x),
                                                "     - WARMUP");
                     else
-                        OSP_clientConfigString(cli, 0x626 + x * 2,
+                        OSP_clientConfigString(cli, CS_OSP_SCORE(x),
                                                "       WARMUP");
                 }
             }
@@ -252,23 +252,23 @@ void OSP_notready_cmd(edict_t *ent, int quiet)
 
         if (m_mode < 2) {
             if (cli->client->resp.osp_r20c)
-                OSP_clientConfigString(cli, 0x623, "* WARMUP");
+                OSP_clientConfigString(cli, CS_OSP_STATUS_DM, "* WARMUP");
             else
-                OSP_clientConfigString(cli, 0x623, "  WARMUP");
+                OSP_clientConfigString(cli, CS_OSP_STATUS_DM, "  WARMUP");
 
             cli->client->ps.stats[20] = 0;
         } else if (quiet < 2) {
             for (j = 0; j < 2; j++) {
                 if (OSP_teamCount(j) &&
                     OSP_teamReady(j) == OSP_teamCount(j))
-                    OSP_clientConfigString(cli, 0x626 + j * 2, "     * WARMUP");
+                    OSP_clientConfigString(cli, CS_OSP_SCORE(j), "     * WARMUP");
                 else if (cli->client->resp.osp_r20c &&
                          j == cli->client->resp.team)
-                    OSP_clientConfigString(cli, 0x626 + j * 2, "     + WARMUP");
+                    OSP_clientConfigString(cli, CS_OSP_SCORE(j), "     + WARMUP");
                 else if (OSP_teamReady(j) > 0)
-                    OSP_clientConfigString(cli, 0x626 + j * 2, "     - WARMUP");
+                    OSP_clientConfigString(cli, CS_OSP_SCORE(j), "     - WARMUP");
                 else
-                    OSP_clientConfigString(cli, 0x626 + j * 2, "       WARMUP");
+                    OSP_clientConfigString(cli, CS_OSP_SCORE(j), "       WARMUP");
             }
         }
 
@@ -2645,8 +2645,8 @@ void OSP_allnotready_svcmd(bool announce)
     if (m_mode < 2)
         gi.configstring(CS_OSP_STATUS_DM, "  WARMUP");
     else {
-        gi.configstring(CS_OSP_STATUS_A, "       WARMUP");
-        gi.configstring(CS_OSP_STATUS_B, "       WARMUP");
+        gi.configstring(CS_OSP_SCORE(0), "       WARMUP");
+        gi.configstring(CS_OSP_SCORE(1), "       WARMUP");
         if (m_mode == 2) {
             gi.cvar_set("Score_A", "WARMUP");
             gi.cvar_set("Score_B", "WARMUP");

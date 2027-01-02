@@ -1700,11 +1700,11 @@ void ClientUserinfoChanged(edict_t *ent, char *userinfo)
             Q_strlcpy(teams[tnum].greenname, ent->client->pers.greenname, 16);
             OSP_stripStuffChars(teams[tnum].netname);
             Q_snprintf(buf, sizeof(buf), "%15s", teams[tnum].greenname);
-            gi.configstring(0x625 + tnum * 2, buf);
+            gi.configstring(CS_OSP_TEAM(tnum), buf);
 
             if (ent->inuse && ent->client && !(ent->flags & FL_OSP_NOCMD)) {
                 Q_snprintf(buf, sizeof(buf), "%15s", teams[tnum].netname);
-                OSP_clientConfigString(ent, 0x625 + tnum * 2, buf);
+                OSP_clientConfigString(ent, CS_OSP_TEAM(tnum), buf);
             }
         }
         didskin = 1;
@@ -2366,7 +2366,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                     OSP_ChaseCam(ent);
                     if (client->chase_target) {
                         if (sync_stat > 2 && m_mode < 2)
-                            client->ps.stats[20] = 0x624;
+                            client->ps.stats[20] = CS_OSP_RANK;
                         gi.cprintf(ent, PRINT_HIGH,
                                    "Changing to CHASECAM mode.\n");
                     } else
