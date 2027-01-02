@@ -438,8 +438,8 @@ void AddBotToQueue(edict_t *ent, char *library, char *userinfo)
     bot = gi.TagMalloc(sizeof(queuedbot_t), TAG_GAME);
     bot->ent = ent;
     bot->count = 2;
-    strcpy(bot->library, library);
-    memcpy(bot->userinfo, userinfo, MAX_INFO_STRING-1);
+    Q_strlcpy(bot->library, library, sizeof(bot->library));
+    Q_strlcpy(bot->userinfo, userinfo, sizeof(bot->userinfo));
 
     bot->next = queuedbots;
     queuedbots = bot;
@@ -486,7 +486,7 @@ void AddQueuedBots(void)
     } //end if
 } //end of the function AddQueuedBots
 //===========================================================================
-// returns true if there is a client with the given name
+// returns true if there is a client with the given name, or a bot with it waits to come
 //
 // Parameter:               -
 // Returns:                 -
@@ -498,6 +498,7 @@ bool ClientNameExists(char *name)
 {
     int i;
     edict_t *cl_ent;
+    queuedbot_t *bot;
 
     for (i = 0; i < game.maxclients; i++)
     {
@@ -510,8 +511,38 @@ bool ClientNameExists(char *name)
             } //end if
         } //end if
     } //end for
+    for (bot = queuedbots; bot; bot = bot->next)
+    {
+        if (Q_strcasecmp(Info_ValueForKey(bot->userinfo, "name"), name) == 0) return true;
+    } //end for
     return false;
 } //end of the function ClientNameExists
+#ifdef TOURNEY
+//===========================================================================
+// gives a bot a name that nobody else has: Zero, Zero0, Zero1, ...
+//
+// The name was copied into 32 characters, whatever its length.  And the number was only one
+// character, so that the twelfth of a name had a ';' in it, and then no name at all.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static void BotUniqueName(char *name, size_t size, const char *wanted)
+{
+    char number[16], base[16];
+    int i, len;
+
+    //a client's name has no more characters than this
+    Q_strlcpy(base, wanted, sizeof(base));
+    Q_strlcpy(name, base, size);
+    for (i = 0; ClientNameExists(name); i++)
+    {
+        len = Q_snprintf(number, sizeof(number), "%d", i);
+        Q_snprintf(name, size, "%.*s%s", (int)sizeof(base) - 1 - len, base, number);
+    } //end for
+} //end of the function BotUniqueName
+#endif //TOURNEY
 //===========================================================================
 // add a deathmatch bot
 //
@@ -526,7 +557,7 @@ void BotAddDeathmatch(edict_t *ent)
     char uinfo[MAX_INFO_STRING];
     int max, i;
 #ifdef TOURNEY
-    char bname[32];
+    char bname[16];
 #endif
 
     if (!stricmp(gi.argv(0), "sv"))
@@ -556,36 +587,14 @@ void BotAddDeathmatch(edict_t *ent)
 
     memset(uinfo, 0, MAX_INFO_STRING);
 #ifdef TOURNEY
-    strcpy(bname, gi.argv(i+1));
-#endif
+    BotUniqueName(bname, sizeof(bname), gi.argv(i+1));
+#else
     if (ClientNameExists(gi.argv(i+1)))
     {
-#ifdef TOURNEY
-        if(strlen(bname) < 15)
-        {
-            char suff[3] = "0";
-            strcat(bname, suff);
-            while(ClientNameExists(bname))
-            {
-                suff[0]++;
-                strcpy(bname, gi.argv(i+1));
-                strcat(bname, suff);
-            }
-        }
-        else
-        {
-            bname[14] = '0';
-            while(ClientNameExists(bname))
-            {
-                bname[14]++;
-            }
-        }
-#else
         gi.cprintf(ent, PRINT_HIGH, "client name %s is already used\n", gi.argv(i+1));
         return;
-#endif //TOURNEY
-
     } //end if
+#endif //TOURNEY
 #ifdef TOURNEY
     Info_SetValueForKey(uinfo, "name", bname);
 #else

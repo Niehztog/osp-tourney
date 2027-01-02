@@ -825,14 +825,14 @@ void BotLibImport_BotInput(int client, bot_input_t *bi)
 // gamei386.so: 0007862C..00078919
 void BotLibImport_Print(int type, char *fmt, ...)
 {
-    char str[2048];
+    char str[MAX_STRING_CHARS];
     char warning[64] = "Warning: ";
     char error[64] = "Error: ";
     char fatal[64] = "Fatal: ";
     va_list ap;
 
     va_start(ap, fmt);
-    vsprintf(str, fmt, ap);
+    Q_vsnprintf(str, sizeof(str), fmt, ap);
     va_end(ap);
 
     switch(type)
@@ -991,7 +991,7 @@ int BotInitLibrary(bot_library_t *lib)
     if (cvar && cvar->value) lib->funcs.BotLibVarSet("autolaunchbspc", "1");
     //deathmatch flags
     lib->funcs.BotLibVarSet("dmflags", dmflags->string);
-    sprintf(buf, "DMFLAGS %s", dmflags->string);
+    Q_snprintf(buf, sizeof(buf), "DMFLAGS %s", dmflags->string);
     lib->funcs.BotDefine(buf);
 #ifdef ZOID
     lib->funcs.BotLibVarSet("ctf", ctf->string);
@@ -1273,6 +1273,10 @@ bot_library_t *BotUseLibrary(char *path)
         botlibdir[MAX_PATH-1] = '\0'; //Riv++
         AppendPathSeperator(botlibdir, MAX_PATH);
     } //end if
+#if !defined(WIN32) && !defined(_WIN32)
+    //a name without a path is looked for among the system's libraries, and not here
+    else if (!strchr(path, PATHSEPERATOR_CHAR)) strcpy(botlibdir, "./");
+#endif
     //the dll name
     strncat(botlibdir, path, MAX_PATH - strlen(botlibdir) - 1); //Riv++
     botlibdir[MAX_PATH-1] = '\0'; //Riv++

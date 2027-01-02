@@ -74,6 +74,12 @@ otherwise addressed on this branch:
   `Q_strlcpy` / `Q_snprintf` with `sizeof` (the `OSP_kickplayer_cmd`,
   `OSP_defaultteam_cmd`, `OSP_startDemos`, `OSP_teamskin_cmd`, `bl_spawn.c`
   bot-name, path-buffer and `read_player_entry` sites).
+- Two such copies in the Gladiator SDK's files were open to every client: `teamhelp
+  <150 characters>` and `checkpoint <150 characters>` overflowed the stack
+  (`bl_cmd.c`). `talkto` with more than 18 words read past the end of
+  `commandarguments[]` and sent what it found to another player. What a bot says, a
+  bot's name, a line of a bot file and the messages in `Bot_cprintf`, `Bot_bprintf` and
+  `Bot_centerprintf` had no limit either.
 - Format-string sinks pass an explicit `"%s"` (`g_main.c`, `osp_maps.c`).
 - Referee password checks use a full `strcmp`, not a prefix compare. A server with
   `referee_enable 1` and no `referee_password` crashed when somebody connected.

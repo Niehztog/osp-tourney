@@ -41,7 +41,7 @@ typedef struct bot_muzzleflashinfo_s
 game_import_t newgameimport;
 //command arguments for the bots
 char *commandarguments[MAX_COMMANDARGUMENTS];
-char commandline[150]; //max see g_cmds.c
+char commandline[MAX_STRING_CHARS];
 //last created cvar
 cvar_t *lastcreatedcvar;
 //the model and sound indexes
@@ -281,6 +281,39 @@ void BotClearCommandArguments(void)
     } //end for
 } //end of the function BotClearCommandArguments
 //===========================================================================
+// stores a command and its arguments, the last of which is NULL
+//
+// The line they make together went into 150 characters, whatever its length.  A bot that
+// said a little more overwrote what comes after them, and so did a long line of a bot file.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     commandarguments, commandline
+//===========================================================================
+static void BotStoreArguments(char *str, va_list ap)
+{
+    int i;
+
+    BotClearCommandArguments();
+    commandarguments[0] = str;
+    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
+    {
+        commandarguments[i] = va_arg(ap, char *);
+        if (!commandarguments[i]) break;
+    } //end for
+    if (i >= MAX_COMMANDARGUMENTS)
+    {
+        newgameimport.error("BotClientCommand: too many arguments");
+    } //end if
+    commandline[0] = '\0';
+    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
+    {
+        if (!commandarguments[i]) break;
+        if (i > 1) Q_strlcat(commandline, " ", sizeof(commandline));
+        Q_strlcat(commandline, commandarguments[i], sizeof(commandline));
+    } //end for
+} //end of the function BotStoreArguments
+//===========================================================================
 // terminate the arguments with a NULL string
 //
 // Parameter:               -
@@ -293,30 +326,12 @@ void ClientCommand (edict_t *ent);
 // gamei386.so: 00079DB0..00079EB7
 void BotClientCommand(int client, char *str, ...)
 {
-    int i;
     edict_t *clent;
     va_list ap;
 
-    BotClearCommandArguments();
-    commandarguments[0] = str;
     va_start(ap, str);
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        commandarguments[i] = va_arg(ap, char *);
-        if (!commandarguments[i]) break;
-    } //end for
+    BotStoreArguments(str, ap);
     va_end(ap);
-    if (i >= MAX_COMMANDARGUMENTS)
-    {
-        newgameimport.error("BotClientCommand: too many arguments");
-    } //end if
-    commandline[0] = '\0';
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        if (!commandarguments[i]) break;
-        if (i > 1) strcat(commandline, " ");
-        strcat(commandline, commandarguments[i]);
-    } //end for
     clent = g_edicts + 1 + client;
     ClientCommand(clent);
     BotClearCommandArguments();
@@ -333,29 +348,11 @@ void ServerCommand(void);
 // gamei386.so: 00079EB8..00079F9E
 void BotServerCommand(char *str, ...)
 {
-    int i;
     va_list ap;
 
-    BotClearCommandArguments();
-    commandarguments[0] = str;
     va_start(ap, str);
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        commandarguments[i] = va_arg(ap, char *);
-        if (!commandarguments[i]) break;
-    } //end for
+    BotStoreArguments(str, ap);
     va_end(ap);
-    if (i >= MAX_COMMANDARGUMENTS)
-    {
-        newgameimport.error("BotClientCommand: too many arguments");
-    } //end if
-    commandline[0] = '\0';
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        if (!commandarguments[i]) break;
-        if (i > 1) strcat(commandline, " ");
-        strcat(commandline, commandarguments[i]);
-    } //end for
     ServerCommand();
     BotClearCommandArguments();
 } //end of the function BotServerCommand
@@ -369,29 +366,11 @@ void BotServerCommand(char *str, ...)
 // gamei386.so: 00079FA0..0007A06A
 void BotStoreClientCommand(char *str, ...)
 {
-    int i;
     va_list ap;
 
-    BotClearCommandArguments();
-    commandarguments[0] = str;
     va_start(ap, str);
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        commandarguments[i] = va_arg(ap, char *);
-        if (!commandarguments[i]) break;
-    } //end for
+    BotStoreArguments(str, ap);
     va_end(ap);
-    if (i >= MAX_COMMANDARGUMENTS)
-    {
-        newgameimport.error("BotClientCommand: too many arguments");
-    } //end if
-    commandline[0] = '\0';
-    for (i = 1; i < MAX_COMMANDARGUMENTS; i++)
-    {
-        if (!commandarguments[i]) break;
-        if (i > 1) strcat(commandline, " ");
-        strcat(commandline, commandarguments[i]);
-    } //end for
 } //end of the function BotStoreClientCommand
 //===========================================================================
 // returns the cvar with the given name
@@ -438,6 +417,22 @@ static bool NobodyThere(edict_t *ent)
     return ent->client && !ent->inuse && !ent->client->pers.connected;
 } //end of the function NobodyThere
 //===========================================================================
+// what the engine is to print, and no more than it takes
+//
+// There was no limit.  A message repeats what somebody typed, and that alone can be as long
+// as the buffer was.  Of one with 1024 characters or more Q2PRO prints nothing, Yamagi's
+// server the beginning, and id's own writes past its buffer.
+//
+// Parameter:               -
+// Returns:                 -
+// Changes Globals:     -
+//===========================================================================
+static void BotFormat(char *str, size_t size, const char *fmt, va_list ap)
+{
+    //what is cut off had the end of the line
+    if (Q_vsnprintf(str, size, fmt, ap) >= size) str[size - 2] = '\n';
+} //end of the function BotFormat
+//===========================================================================
 //
 // Parameter:               -
 // Returns:                 -
@@ -447,13 +442,14 @@ static bool NobodyThere(edict_t *ent)
 // gamei386.so: 0007A06C..0007A0EC
 void Bot_cprintf(edict_t *ent, int printlevel, const char *fmt, ...)
 {
-    char str[2048];
+    char str[MAX_STRING_CHARS];
     va_list ap;
 
     //if (!ent) return; //Riv++ ent == NULL means print to server console (dedicated or not)
 
     va_start(ap, fmt);
-    vsprintf(str, fmt, ap);
+    BotFormat(str, sizeof(str), fmt, ap);
+    va_end(ap);
     if (ent && ent->flags & FL_BOT) //Riv++
     {
         if (printlevel == PRINT_CHAT) BotLib_BotConsoleMessage(ent, CMS_CHAT, str);
@@ -463,7 +459,6 @@ void Bot_cprintf(edict_t *ent, int printlevel, const char *fmt, ...)
     {
         newgameimport.cprintf(ent, printlevel, "%s", str);
     } //end else if
-    va_end(ap);
 } //end of the function Bot_cprintf
 //===========================================================================
 //
@@ -475,15 +470,15 @@ void Bot_cprintf(edict_t *ent, int printlevel, const char *fmt, ...)
 // gamei386.so: 0007A0EC..0007A142
 void Bot_centerprintf(edict_t *ent, const char *fmt, ...)
 {
-    char str[2048];
+    char str[MAX_STRING_CHARS];
     va_list ap;
 
     if (!(ent->flags & FL_BOT) && !NobodyThere(ent))
     {
         va_start(ap, fmt);
-        vsprintf(str, fmt, ap);
-        newgameimport.centerprintf(ent,  "%s", str);
+        BotFormat(str, sizeof(str), fmt, ap);
         va_end(ap);
+        newgameimport.centerprintf(ent,  "%s", str);
     } //end if
 } //end of the function Bot_centerprintf
 //===========================================================================
@@ -497,14 +492,14 @@ void Bot_centerprintf(edict_t *ent, const char *fmt, ...)
 void Bot_bprintf(int printlevel, const char *fmt, ...)
 {
     int j;
-    char str[2048];
+    char str[MAX_STRING_CHARS];
     edict_t *other;
     va_list ap;
 
     va_start(ap, fmt);
-    vsprintf(str, fmt, ap);
-    newgameimport.bprintf(printlevel, "%s", str);
+    BotFormat(str, sizeof(str), fmt, ap);
     va_end(ap);
+    newgameimport.bprintf(printlevel, "%s", str);
 
     //print the message for all the bots
     for (j = 1; j <= game.maxclients; j++)
@@ -1053,14 +1048,16 @@ int Bot_argc(void)
 // gamei386.so: 0007ABD4..0007AC08
 char *Bot_argv(int n)
 {
-    if (commandarguments[n])
+    //NOTE: only for a command of a bot's or of the game's own.  Somebody else's can have more
+    //          arguments than there is room for here, and this read whatever comes after them:
+    //          `talkto` sent the server's memory to another player
+    if (commandarguments[0])
     {
+        //and the engine has nothing that belongs to it, only the last command of a client
+        if (n < 0 || n >= MAX_COMMANDARGUMENTS || !commandarguments[n]) return "";
         return commandarguments[n];
     } //end if
-    else
-    {
-        return newgameimport.argv(n);
-    } //end else
+    return newgameimport.argv(n);
 } //end of the function Bot_argv
 //===========================================================================
 //
@@ -1072,14 +1069,8 @@ char *Bot_argv(int n)
 // gamei386.so: 0007AC08..0007AC3F
 char *Bot_args(void)
 {
-    if (commandarguments[1])
-    {
-        return commandline;
-    } //end if
-    else
-    {
-        return newgameimport.args();
-    } //end else
+    if (commandarguments[0]) return commandline;
+    return newgameimport.args();
 } //end of the function Bot_args
 //===========================================================================
 //

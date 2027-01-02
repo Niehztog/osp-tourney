@@ -446,6 +446,18 @@ here, and so is everything the audit it asked for turned up afterwards.
   one a player has 64 stats, not 32, so it looked for every item 16 places further on in
   the inventory. `botlib.h` spells both out as the library has them now, and the build
   stops if a size is not the library's.
+* `teamhelp` and `checkpoint` copied the word behind them into 144 bytes on the stack,
+  whatever its length. Any player could bring the server down with 150 characters. And
+  the arguments of a command were looked up in a table with 20 places, whatever their
+  number: `talkto` with more than 18 words sent the server's memory to another player.
+  The Gladiator SDK's other copies have a limit now, too: what a bot says and the line
+  of a bot file (150 characters), a bot's name (32), and every message on its way to the
+  engine. Such a message is cut to 1023 characters. Q2PRO threw longer ones away.
+* A bot command that had fewer arguments than the game asked for got the rest from
+  whatever a client had sent last.
+* When several bots were added at once, the same one could come twice, with one name for
+  both. And the twelfth with a name got no name at all: the number behind it was one
+  character that is counted on, and that had become a semicolon.
 * Whoever fired a shot may be gone when it kills, and `ClientObituary` told them of the
   kill all the same. Once a bot has been taken out the server has no client in its
   place, and Yamagi Quake II ended with a fatal error; Q2PRO ignores such a message. A
@@ -841,7 +853,4 @@ set measured, its stats log driven through a harness and its shared library
 loaded, but it has **not** been run against a live server with real clients.
 Treat it as materially safer than the reconstruction rather than as proven.
 Known-unchanged: the vanilla files keep their original behaviour except where
-Q2PRO changed them, `shared_shared.c` is vendored verbatim, and the Gladiator
-Bot SDK's own string handling (`bl_spawn.c`'s 32-byte bot-name copies, reachable
-only when `serveronlybotcmds` is 0, which tourney does not default to) has not
-been touched.
+Q2PRO changed them, and `shared_shared.c` is vendored verbatim.

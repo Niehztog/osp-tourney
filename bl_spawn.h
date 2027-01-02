@@ -13,6 +13,8 @@ void BotSpawn(void);
 void BotAddDeathmatch(edict_t *ent);
 //removes one deathmatch bot
 void BotRemoveDeathmatch(edict_t *ent);
+//returns true if a client or a bot in the queue has the given name
+bool ClientNameExists(char *name);
 //moves a bot to a free client edict
 bool BotMoveToFreeClientEdict(edict_t *bot);
 //lets a human client become a bot

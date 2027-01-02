@@ -87,7 +87,7 @@ void ShowGPSText(edict_t *ent, vec3_t goal)
 
     dot = DotProduct(hordir, forward);
 
-    sprintf(buf, "^\n< >\n_\n\ndx=%1.0f dy=%1.0f dz=%1.0f\n\ndistance = %1.0f",
+    Q_snprintf(buf, sizeof(buf), "^\n< >\n_\n\ndx=%1.0f dy=%1.0f dz=%1.0f\n\ndistance = %1.0f",
                         dir[0], dir[1], dir[2], VectorLength(dir));
     if (dot > 0.7f) buf[0] += 128;
     else if (dot < -0.7f) buf[6] += 128;
@@ -151,21 +151,19 @@ void TeamHelp_f(edict_t *ent)
             } //end if
         } //end for
     } //end for
-    strcpy(buf, "");
+    buf[0] = '\0';
     //if addressed
-    if (gi.argc() > 1)
-    {
-        strcat(buf, gi.argv(1));
-        strcat(buf, " ");
-    } //end if
+    //NOTE: this is somebody's name.  It was copied whatever its length, and with a word of
+    //          some 150 characters any player could bring the server down
+    if (gi.argc() > 1) Q_snprintf(buf, sizeof(buf), "%.31s ", gi.argv(1));
     //help or accompany
-    if (!strcmp(gi.argv(0), "teamhelp")) strcat(buf, "help me");
-    else strcat(buf, "accompany me");
+    if (!Q_stricmp(gi.argv(0), "teamhelp")) Q_strlcat(buf, "help me", sizeof(buf));
+    else Q_strlcat(buf, "accompany me", sizeof(buf));
     //if near an item
     if (bestitem)
     {
-        strcat(buf, " near the ");
-        strcat(buf, bestitem->item->pickup_name);
+        Q_strlcat(buf, " near the ", sizeof(buf));
+        Q_strlcat(buf, bestitem->item->pickup_name, sizeof(buf));
     } //end if
     BotClientCommand(ent - g_edicts - 1, "say_team", buf, NULL);
 } //end of the function TeamHelp_f
@@ -224,7 +222,8 @@ void CheckPoint_f(edict_t *ent)
         gi.cprintf(ent, PRINT_HIGH, "invalid checkpoint position\n");
         return;
     } //end if
-    sprintf(buf, "checkpoint %s is at gps %d %d %d", gi.argv(1), loc[0], loc[1], loc[2]);
+    //the same here: the name of the checkpoint was copied whatever its length
+    Q_snprintf(buf, sizeof(buf), "checkpoint %.63s is at gps %d %d %d", gi.argv(1), loc[0], loc[1], loc[2]);
     BotClientCommand(ent - g_edicts - 1, "say_team", buf, NULL);
 } //end of the function CheckPoint_f
 //===========================================================================
@@ -333,6 +332,8 @@ bool BotServerCmd(char *cmd, edict_t *ent, int server)
             else
             {
                 num = Q_atoi(gi.argv(num));
+                //there is no room for more, and each of them takes some memory while it waits
+                if (num > game.maxclients) num = game.maxclients;
                 for (i = 0; i < num; i++) if (!AddRandomBot(ent)) break;
             } //end else
         } //end else

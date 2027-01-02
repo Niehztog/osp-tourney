@@ -134,7 +134,8 @@ int ReadString(FILE *fp, char *filename, int line, char *string, int maxlen)
     c = fgetc(fp);
     for (i = 0; c != '\"'; i++)
     {
-        if (i >= maxlen)
+        //NOTE: the 0 at the end needs a place as well
+        if (i >= maxlen - 1)
         {
             gi.dprintf("string too long in %s line %d\n", filename, line);
             string[i] = 0;
@@ -235,7 +236,7 @@ int LoadBotsFromFile(char *filename)
         if (!ReadString(fp, filename, line, addbot, MAX_PATH)) break;
         if (!ReadSpace(fp, filename, line)) break;
         //name
-        if (!ReadString(fp, filename, line, tmpbot.name, 16)) break;
+        if (!ReadString(fp, filename, line, tmpbot.name, 17)) break;
         if (!ReadSpace(fp, filename, line)) break;
         //skin
         if (!ReadString(fp, filename, line, tmpbot.skin, MAX_PATH)) break;
@@ -288,43 +289,44 @@ void LoadBots(void)
     } //end for
     //
     gamedir = gi.cvar("game", "gladiator", 0);
-    strcpy(path, ".");
+    Q_strlcpy(path, ".", MAX_PATH);
     AppendPathSeperator(path, MAX_PATH);
-    strcat(path, gamedir->string);
+    Q_strlcat(path, gamedir->string, MAX_PATH);
     AppendPathSeperator(path, MAX_PATH);
     ConvertPath(path);
     //
-    strcpy(botfile, path);
+    Q_strlcpy(botfile, path, MAX_PATH);
 #ifdef TOURNEY
-    strcat(botfile, gi.cvar("bots_botfile", "botcfg/bots.cfg", 0)->string);
+    Q_strlcat(botfile, gi.cvar("bots_botfile", "botcfg/bots.cfg", 0)->string, MAX_PATH);
 #else
-    strcat(botfile, gi.cvar("botfile", "botcfg/bots.cfg", 0)->string);
+    Q_strlcat(botfile, gi.cvar("botfile", "botcfg/bots.cfg", 0)->string, MAX_PATH);
 #endif //TOURNEY
     //load bots from the main bot cfg file
     LoadBotsFromFile(botfile);
     //load the bots from all *.cfg files in the "bots" sub-folder
-    strcat(path, "bots");
+    Q_strlcat(path, "bots", MAX_PATH);
     AppendPathSeperator(path, MAX_PATH);
     ConvertPath(path);
-    strcpy(filespec, path);
-    strcat(filespec, "*.cfg");
+    Q_strlcpy(filespec, path, MAX_PATH);
+    Q_strlcat(filespec, "*.cfg", MAX_PATH);
 #if defined(WIN32)|defined(_WIN32)
     done = _findfirst(filespec, &fileinfo);
     while(done != -1)
     {
-        strcpy(botfile, path);
-        strcat(botfile, fileinfo.name);
+        Q_strlcpy(botfile, path, MAX_PATH);
+        Q_strlcat(botfile, fileinfo.name, MAX_PATH);
         LoadBotsFromFile(botfile);
         done = _findnext(done, &fileinfo);
     } //end while
 #else
-    glob(filespec, 0, NULL, &globbuf);
-    for (i = 0; i < globbuf.gl_pathc; i++)
+    if (!glob(filespec, 0, NULL, &globbuf))
     {
-        strcpy(botfile, globbuf.gl_pathv[i]);
-        LoadBotsFromFile(botfile);
-    } //end for
-    globfree(&globbuf);
+        for (i = 0; i < globbuf.gl_pathc; i++)
+        {
+            LoadBotsFromFile(globbuf.gl_pathv[i]);
+        } //end for
+        globfree(&globbuf);
+    } //end if
 #endif
 } //end of the function LoadBots
 //========================================================================
@@ -365,7 +367,7 @@ void CheckForNewBotFile(void)
     if (stricmp(botfilename, botfile->string))
     {
         LoadBots();
-        strcpy(botfilename, botfile->string);
+        Q_strlcpy(botfilename, botfile->string, MAX_PATH);
     } //end if
 } //end of the function CheckForNewBotFile
 //========================================================================
@@ -379,12 +381,11 @@ void CheckForNewBotFile(void)
 int AddRandomBot(edict_t *ent)
 {
     // Donor order, kept.
-    int choice, i, numbots;
+    int choice, numbots;
     // `nbots` (invented name) holds the *original* bot count across the search
     // loop, which consumes `numbots` as its countdown.
     int nbots;
     bot_t *bot;
-    edict_t *cl_ent;
 
     CheckForNewBotFile();
     //
@@ -396,15 +397,10 @@ int AddRandomBot(edict_t *ent)
     numbots = numbots * 2;
     for (bot = botlist; bot && numbots > 0; numbots--, choice--)
     {
-        for (i = 0; i < game.maxclients; i++)
-        {
-            cl_ent = g_edicts + 1 + i;
-            if (!cl_ent->inuse) continue;
-            if (!(cl_ent->flags & FL_BOT)) continue;
-            if (!strcmp(bot->name, cl_ent->client->pers.netname)) break;
-        } //end for
         //if the bot is NOT already in the game
-        if (i >= game.maxclients)
+        //NOTE: nor waits to come in, or the same one was added again when several were
+        //          asked for at once
+        if (!ClientNameExists(bot->name))
         {
             if (choice <= 0) break;
         } //end if
@@ -419,9 +415,8 @@ int AddRandomBot(edict_t *ent)
 #ifdef TOURNEY
         if (numbots <= 0)
         {
-            choice = random() * nbots;
-            for(i = 0; i < choice; i++, bot = bot->next)
-                if (!bot) bot = botlist;
+            for(choice = random() * nbots; choice > 0 && bot->next; choice--)
+                bot = bot->next;
         } //end if
 #endif //TOURNEY
         BotServerCommand("sv", "addbot", bot->name, bot->skin, bot->charfile, bot->charname, NULL);
