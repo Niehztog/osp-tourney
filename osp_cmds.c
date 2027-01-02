@@ -1140,10 +1140,24 @@ void OSP_quad_vote(void)
     OSP_setShowParams();
 }
 
+// Disconnects a player whom the server does not want.  With match_latejoin 0 that
+// is until the match is over: they did not drop out, so no place is kept for them.
+void OSP_throwOut(edict_t *ent)
+{
+    if (sync_stat == 4 && !(int)match_latejoin->value) {
+        ent->client->resp.osp_r07c[0] = 1;
+        OSP_forgetClient(ent);
+    }
+
+    gi.WriteByte(svc_disconnect);
+    gi.unicast(ent, true);
+    ClientDisconnect(ent);
+}
+
 // Carry out a passed "kick" vote.  A referee cannot be kicked this way -- that
 // arm logs a Fail and gives up on the vote entirely rather than moving on to
-// the next client.  Bots leave through BotServerCommand, everyone else gets an
-// svc_disconnect and ClientDisconnect.
+// the next client.  Bots leave through BotServerCommand, everyone else through
+// OSP_throwOut.
 // gamex86.dll: 100203AE..10020570
 // gamei386.so: 000585FC..000587D8
 void OSP_kick_vote(void)
@@ -1181,11 +1195,9 @@ void OSP_kick_vote(void)
         if (server_log)
             OSP_logAdminLog("Vote_Pass: kick_player - %s", scratch);
 
-        if (!(cli->flags & FL_OSP_BOT)) {
-            gi.WriteByte(svc_disconnect);
-            gi.unicast(cli, true);
-            ClientDisconnect(cli);
-        } else
+        if (!(cli->flags & FL_OSP_BOT))
+            OSP_throwOut(cli);
+        else
             BotServerCommand("sv", "removebot", cli->client->pers.netname, 0);
     }
 }
@@ -2091,9 +2103,7 @@ void OSP_rkick_cmd(edict_t *ent)
     }
 
     OSP_startObserve(victim);
-    gi.WriteByte(svc_disconnect);
-    gi.unicast(victim, true);
-    ClientDisconnect(victim);
+    OSP_throwOut(victim);
 }
 
 // gamex86.dll: 100227BA..10022873

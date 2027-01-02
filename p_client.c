@@ -1230,7 +1230,9 @@ static void PutClientInServer(edict_t *ent)
         ent->solid = SOLID_NOT;
         ent->clipmask = 0;
         ent->client->resp.osp_r2bc = 1;
-        OSP_setSingleAccuracy(ent);
+        // a player who came back to watch still has theirs from before
+        if (!client->resp.osp_r210)
+            OSP_setSingleAccuracy(ent);
         client->resp.osp_r240 = 0;
 
         OSP_Stats_PlayerMode(ent, "Observe");
@@ -1443,7 +1445,11 @@ static void ClientBeginDeathmatch(edict_t *ent)
     }
     sl_WriteStdLogPlayerEntered(&gi, level, ent);
 
+    // A player who dropped out of this match and is back is not late.  v2.75 put
+    // them back in their place and then disconnected them here, which cost a
+    // duellist the match.
     if (sync_stat == 4 && !(int)match_latejoin->value &&
+        !ent->client->resp.osp_r210 &&
         !ent->osp_e39c && !(ent->flags & FL_OSP_NOCMD)) {
         int     mins;
         int     secs;
@@ -1507,6 +1513,11 @@ void ClientBegin(edict_t *ent)
     ent->client = game.clients + (ent - g_edicts - 1);
     ent->client->resp.osp_r024 = 0;
 
+    // If the duel they were coming back to ended while they were loading, their
+    // place is for the next in line, and they arrive like anybody else.
+    if (m_mode == 3 && level.intermission_framenum)
+        ent->client->resp.osp_r210 = 0;
+
     if (!ent->client->resp.osp_r210) {
         ent->client->resp.team = 2;
         ent->client->resp.osp_r20c = 0;
@@ -1535,18 +1546,46 @@ void ClientBegin(edict_t *ent)
         OSP_Stats_PlayerConnect(ent);
     } else {
         OSP_Stats_PlayerReconnect(ent);
-        EntityListAdd(ent);
 
-        if (m_mode == 2) {
-            if (sync_stat > 2)
-                ent->client->resp.osp_r078 = ent->client->resp.team + 1;
-            OSP_readdTeamMember(ent);
-            OSP_initTeamFrags(ent);
-        } else if (m_mode == 3) {
-            OSP_readdTeamMember(ent);
+        // v2.75 set this to resp.team + 1 here.  resp.team is still 2, so that
+        // invited them to a third team, and had OSP_readdTeamMember blame "the
+        // inviting team" for being full.
+        if (m_mode == 2 && sync_stat > 2)
+            ent->client->resp.osp_r078 = 0;
+
+        if (m_mode > 1 && !OSP_readdTeamMember(ent)) {
+            // Somebody else has their place by now.  v2.75 let them play on
+            // without a team, and resp.team 2 is past the end of teams[] for
+            // everything that scores them.  They come back the way going to
+            // observe leaves a player instead: the score, while that match is
+            // still on, and the time played are kept for when they get back in.
+            ent->client->resp.entered = 2;
+            ent->client->resp.osp_r248 =
+                sync_stat > 2 ? ent->client->resp.score : 0;
+            ent->client->resp.score = -100;
+            ent->client->resp.osp_r2d4 =
+                ent->client->resp.osp_r018 - ent->client->resp.enterframe;
+            ent->client->resp.osp_r2dc = 0;     // set if they dropped while dead
+            OSP_observerTeamFrags(ent);
+        } else {
+            // Nothing is kept for them any more now that they are back.  v2.75 gave
+            // the same place and score to whoever came next under this name: to the
+            // player again after they had gone to observe and left, or to somebody
+            // else while they were playing.
+            OSP_forgetClient(ent);
+            EntityListAdd(ent);
+
+            if (m_mode == 2) {
+                if (sync_stat > 2)
+                    ent->client->resp.osp_r078 = ent->client->resp.team + 1;
+                OSP_initTeamFrags(ent);
+            }
         }
 
-        if (m_mode > 1 &&
+        // Only while the game is waiting for them.  reconn_player keeps the name
+        // when the wait runs out, and v2.75 went by that alone: whoever it was
+        // stopped a running game for a restart when they came back later.
+        if (m_mode > 1 && who_paused == -2 &&
             !Q_stricmp(ent->client->pers.netname, reconn_player)) {
             char    message[64];
 
@@ -2510,9 +2549,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                         gi.cprintf(ent, PRINT_HIGH,
                                    "Minimum allowed server ping %d, yours is %d.\n",
                                    (int)client_minping->value, i);
-                        gi.WriteByte(svc_disconnect);
-                        gi.unicast(ent, true);
-                        ClientDisconnect(ent);
+                        OSP_throwOut(ent);
                         return;
                     }
 
@@ -2521,9 +2558,7 @@ void ClientThink(edict_t *ent, usercmd_t *ucmd)
                         gi.cprintf(ent, PRINT_HIGH,
                                    "Maximum allowed server ping %d, yours is %d.\n",
                                    (int)client_maxping->value, i);
-                        gi.WriteByte(svc_disconnect);
-                        gi.unicast(ent, true);
-                        ClientDisconnect(ent);
+                        OSP_throwOut(ent);
                         return;
                     }
                 }

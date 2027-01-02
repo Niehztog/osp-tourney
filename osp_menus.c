@@ -2415,9 +2415,7 @@ void OSP_playerAdminChoose(edict_t *ent, pmenu_t *p)
                     bots_votedin = 0;
             } else {
                 OSP_startObserve(target);
-                gi.WriteByte(svc_disconnect);
-                gi.unicast(target, true);
-                ClientDisconnect(target);
+                OSP_throwOut(target);
             }
         }
     }

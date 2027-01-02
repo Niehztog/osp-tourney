@@ -445,15 +445,25 @@ bool OSP_1v1AllowJoin(edict_t *ent)
     return false;
 }
 
+// Everybody who enters the level goes to the end of the line, except a duellist
+// who dropped out and is back in the duel.  They have a team already, and are one
+// of the two at the head of the line again.
 // gamex86.dll: 1003864F..100386AC
 // gamei386.so: 00064EA4..00064F41
 void OSP_1v1Add(edict_t *ent)
 {
+    int         i;
+
     if (m_mode != 3 || p_order[25] >= 25 || !(int)team_nextuptime->value)
         return;
 
-    p_order[p_order[25]] = ent - g_edicts - 1;
-    p_order[25]++;
+    i = p_order[25]++;
+    if (i > 1 && ent->client->resp.team != 2) {
+        for (; i > 1; i--)
+            p_order[i] = p_order[i - 1];
+        p_order[27] = 0;        // was for whoever had moved up
+    }
+    p_order[i] = ent - g_edicts - 1;
     OSP_1v1QueueCheck();
 }
 

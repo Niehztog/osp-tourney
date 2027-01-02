@@ -142,9 +142,7 @@ void OSP_speedDetect(edict_t *ent)
 
         ent->movetype = MOVETYPE_NOCLIP;
         ent->client->osp_t034[0] = 0;
-        gi.WriteByte(svc_disconnect);
-        gi.unicast(ent, true);
-        ClientDisconnect(ent);
+        OSP_throwOut(ent);
     } else {
         // The + 200 belongs to `when`'s own initialiser; the store adds
         // level.framenum to it separately.

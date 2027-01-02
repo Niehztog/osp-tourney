@@ -2882,11 +2882,21 @@ void OSP_saveClient(edict_t *ent)
            &game.clients[ent - g_edicts - 1], sizeof(gclient_t));
 }
 
+// Empties the slot that OSP_saveClient filled for this player.
+void OSP_forgetClient(edict_t *ent)
+{
+    if (ent->client->resp.clientid < 0 ||
+        ent->client->resp.clientid >= q_countof(saved_clients))
+        return;
+
+    saved_clients[ent->client->resp.clientid].resp.osp_r018 = 12345678;
+}
+
 // A reconnecting player gets their old gclient_t back if saved_clients[] still
 // holds one under the same name.  resp.osp_r018 is the cookie that says the
 // slot is real -- 0 and 12345678 are both "empty" (OSP_clearClients writes the
-// latter).  resp.osp_r210 is the "was recovered" flag, and it survives only
-// during a live 1v1 match with somebody on that team.
+// latter).  resp.osp_r210 is the "was recovered" flag.  It survives only while a
+// match is running, and in 1v1 only if nobody has taken their slot.
 // gamex86.dll: 1002B14C..1002B2BE
 // gamei386.so: 00050C48..00050DE8
 void OSP_recoverClient(edict_t *ent, char *userinfo)
@@ -2917,11 +2927,12 @@ void OSP_recoverClient(edict_t *ent, char *userinfo)
     }
 
     // v2.75 passed the search loop's index here, which is a client number,
-    // not a team.  The intent is "the slot this player would come back to is
-    // still occupied", so ask about their own team.
+    // not a team.  The team they come back to is resp.osp_r2cc.  resp.team is 2
+    // in every saved record, and asking about that one let nobody back into a
+    // duel while somebody was watching it.
     if (sync_stat < 4 ||
         (ent->client->resp.osp_r210 && m_mode == 3 &&
-         OSP_teamCount(ent->client->resp.team)))
+         OSP_teamCount(ent->client->resp.osp_r2cc)))
         ent->client->resp.osp_r210 = 0;
 }
 
@@ -2951,6 +2962,11 @@ void OSP_clearClients(void)
         saved_clients[i].resp.osp_r214[0] = 0;
         saved_clients[i].resp.osp_r018 = 12345678;
     }
+
+    // Whoever was coming back and is still loading has missed it, and arrives like anybody
+    // else.  The flag is 0 for everybody in the level.
+    for (i = 0; i < game.maxclients; i++)
+        game.clients[i].resp.osp_r210 = 0;
 }
 
 // gamex86.dll: 1002B345..1002B3D8

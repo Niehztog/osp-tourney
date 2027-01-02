@@ -305,6 +305,39 @@ here, and so is everything the audit it asked for turned up afterwards.
   when no client was in first place.
 * `OSP_specbot_vote` accepted a bot index equal to the list length, walked one
   past the end and dereferenced NULL.
+* With `client_recover 1`, a player who dropped out of a team match and came
+  back after somebody had taken their place played on without a team.
+  `ClientBegin` ignored that `OSP_readdTeamMember` had turned them down, and
+  everything scored for them went to `teams[2]`. They come back as an observer
+  now, and have their score, time and accuracy back once there is room for them
+  again. A player who did get their place back was invited to a third team, and
+  if they then asked for a team that was full, the answer read that team's name
+  from past the end of `teams[]`. The invitation is to their own team now.
+* A player who came back after the wait for them had run out
+  (`team_duelrecover 1`) stopped the game for everybody. `ClientBegin` went by
+  `reconn_player`, which keeps the name of the last player the game waited for,
+  so it announced "Match continues" and ran the restart countdown in the middle
+  of a match that had gone on without them, of the next match on the same map,
+  or of the warmup. It asks `who_paused` whether the game is still waiting.
+* A duellist who came back to their 1v1 match went to the end of the queue while
+  they were playing. The next in line counted as the second duellist, and
+  winning did not keep the one who had come back in for the next duel.
+  `OSP_1v1Add` puts them back behind their opponent. If the duel ended while
+  they were still loading, they have lost their place and arrive like anybody
+  else.
+* With `match_latejoin 0`, a player who dropped out of a match and came back
+  (`client_recover 1`) was put back in their place and then disconnected as a
+  latecomer, which cost a duellist the match. `ClientBeginDeathmatch` lets them
+  stay now, and three more changes keep that from letting in anybody else:
+  * `OSP_clearClients` clears `resp.osp_r210`, the mark of a returning player,
+    when a match is over. It outlived the match it was set for: somebody still
+    loading when the next match or the next level began was put on their old team
+    in that one, with the score from the last.
+  * `ClientBegin` empties a player's record once they are back. It used to stay,
+    and gave the same place and score to whoever came next under that name.
+  * `OSP_throwOut` keeps no record of somebody who is kicked by a vote, a referee
+    or the mod itself under `match_latejoin 0`. The server's own `kick` is a lost
+    connection like any other to the game.
 * `OSP_1v1Remove` wrote `p_order[-1]` when the queue was empty.
 * `OSP_DoRankSort` scanned `i <= game.maxclients` and read
   `game.clients[game.maxclients]`.
@@ -335,7 +368,9 @@ here, and so is everything the audit it asked for turned up afterwards.
   prefix, so banning `1.2.3.4` also banned `1.2.3.40` through `1.2.3.49`.
 * `OSP_joincode_cmd` announced a new joincode to `t < game.maxclients`.
 * `OSP_recoverClient` passed a client index to `OSP_teamCount()`, which takes a
-  team number.
+  team number, so whether a duellist was let back into their match depended on
+  the order in which everybody had connected. It asks whether the team they
+  dropped out of still has room for them.
 * `sl_WriteStdLogDeath` passed NULL to `%s` when the world killed a player with
   a cause it had no name for, tested `FL_OSP_BOT` where its two siblings test
   `FL_BOT`, and did not check that the victim was a client at all.
